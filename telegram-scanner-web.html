@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telegram Username Scanner — Web Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#0A0E13',
+            surface: '#11161E',
+            elevated: '#171D27',
+            line: '#232C3B',
+            ink: '#E6ECF3',
+            muted: '#8B98AB',
+            accent: '#38BDF8',
+            ok: '#22C55E',
+            warn: '#F59E0B',
+            danger: '#EF4444',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      background: #0A0E13;
+      color: #E6ECF3;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .btn-step {
+      transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .btn-step:active { transform: translateY(1px); }
+    .chip-toggle {
+      transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #232C3B; border-radius: 3px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur">
+    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="h-8 w-8 rounded-md bg-elevated border border-line flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight truncate">Username Scanner</h1>
+          <p class="text-xs text-muted truncate hidden sm:block">Antarmuka web untuk generator &amp; antrean worker Telethon</p>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1" aria-label="Navigasi utama">
+        <button data-tab="workspace" class="tab-btn btn-step min-h-[40px] px-3 sm:px-4 rounded-md text-xs sm:text-sm font-medium bg-elevated text-ink border border-line">
+          Scanner
+        </button>
+        <button data-tab="workers" class="tab-btn btn-step min-h-[40px] px-3 sm:px-4 rounded-md text-xs sm:text-sm font-medium text-muted hover:text-ink border border-transparent">
+          Worker Pool
+        </button>
+        <button data-tab="history" class="tab-btn btn-step min-h-[40px] px-3 sm:px-4 rounded-md text-xs sm:text-sm font-medium text-muted hover:text-ink border border-transparent">
+          Riwayat
+        </button>
+      </nav>
+
+      <div class="hidden md:flex items-center gap-2 text-xs text-muted shrink-0">
+        <span class="h-2 w-2 rounded-full bg-ok" id="conn-dot"></span>
+        <span id="conn-label" class="tabular">Mode Pratinjau · 2 worker aktif</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-6">
+    <!-- TAB 1: WORKSPACE -->
+    <section id="tab-workspace" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left: Scan Composer -->
+      <div class="lg:col-span-5 xl:col-span-4 space-y-5">
+        <div class="rounded-lg bg-surface border border-line p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold">Target Kata Dasar</h2>
+              <p class="text-xs text-muted mt-0.5">Huruf kecil a–z, 5–32 karakter. Pisahkan baris atau koma.</p>
+            </div>
+            <span class="text-xs font-mono tabular px-2 py-1 rounded bg-elevated border border-line text-muted shrink-0" id="quota-badge">
+              Kuota 0/20
+            </span>
+          </div>
+
+          <div>
+            <label for="base-words" class="sr-only">Kata dasar</label>
+            <textarea
+              id="base-words"
+              rows="3"
+              placeholder="contoh:&#10;aurora&#10;nebula"
+              class="w-full rounded-md bg-canvas border border-line px-3 py-2.5 text-sm font-mono text-ink placeholder:text-muted/60 focus:outline-none focus:border-accent resize-y"
+            >aurora</textarea>
+            <div id="input-feedback" class="mt-2 text-xs text-muted flex flex-wrap items-center gap-x-3 gap-y-1"></div>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-medium text-ink">9 Kriteria Variasi</span>
+              <button id="toggle-all-criteria" type="button" class="text-xs text-accent hover:underline min-h-[32px] px-1">
+                Pilih semua
+              </button>
+            </div>
+            <div id="criteria-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2"></div>
+          </div>
+
+          <div class="pt-2 border-t border-line space-y-3">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-muted">Mode Pengiriman</span>
+              <div class="inline-flex rounded-md bg-canvas border border-line p-0.5" role="group" aria-label="Mode pengiriman">
+                <button type="button" data-mode="1" class="mode-btn px-2.5 py-1 rounded text-xs font-medium bg-elevated text-ink">Satu-satu</button>
+                <button type="button" data-mode="2" class="mode-btn px-2.5 py-1 rounded text-xs font-medium text-muted hover:text-ink">Rekap akhir</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="rounded-md bg-canvas border border-line px-3 py-2">
+                <span class="text-muted block">Total kandidat</span>
+                <span id="preview-count" class="font-mono font-semibold text-sm tabular text-ink">0</span>
+              </div>
+              <div class="rounded-md bg-canvas border border-line px-3 py-2">
+                <span class="text-muted block">Estimasi durasi</span>
+                <span id="preview-eta" class="font-mono font-semibold text-sm tabular text-ink">0 dtk</span>
+              </div>
+            </div>
+
+            <button
+              id="start-scan-btn"
+              type="button"
+              class="btn-step w-full min-h-[44px] rounded-md bg-accent text-canvas font-semibold text-sm hover:bg-sky-300 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              Masukkan ke Antrean Scan
+            </button>
+            <p class="text-[11px] leading-relaxed text-muted">
+              Pada mode produksi (FastAPI + Telethon worker), antrean tetap berjalan di server meski halaman web ini ditutup. Di pratinjau lokal ini, hasil disimulasikan dan disimpan di <code class="font-mono text-ink/80">localStorage</code>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live Queue + Results Explorer -->
+      <div class="lg:col-span-7 xl:col-span-8 space-y-6">
+        <!-- Active Queue -->
+        <div class="rounded-lg bg-surface border border-line overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-line flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-sm font-semibold">Antrean &amp; Progres Live</h2>
+              <span id="queue-badge" class="text-[11px] font-mono tabular px-2 py-0.5 rounded bg-elevated border border-line text-muted">0 aktif</span>
+            </div>
+            <button id="cancel-all-btn" type="button" class="btn-step text-xs text-muted hover:text-danger min-h-[32px] px-2 hidden">
+              Batalkan semua
+            </button>
+          </div>
+          <div id="queue-list" class="divide-y divide-line">
+            <div class="px-5 py-8 text-center text-sm text-muted">
+              Belum ada target di antrean. Masukkan kata dasar lalu tekan <span class="text-ink font-medium">Masukkan ke Antrean Scan</span>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Results Explorer -->
+        <div class="rounded-lg bg-surface border border-line overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <h2 class="text-sm font-semibold">Hasil Pemeriksaan</h2>
+              <span id="avail-badge" class="text-[11px] font-mono tabular px-2 py-0.5 rounded bg-ok/10 border border-ok/30 text-ok">0 tersedia</span>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <select id="filter-status" aria-label="Filter status" class="min-h-[36px] rounded-md bg-canvas border border-line px-2.5 text-xs text-ink focus:outline-none focus:border-accent">
+                <option value="tersedia">Hanya tersedia</option>
+                <option value="all">Semua status</option>
+                <option value="dipakai">Dipakai</option>
+                <option value="diblokir/invalid">Invalid / Diblokir</option>
+              </select>
+              <select id="filter-cat" aria-label="Filter kategori" class="min-h-[36px] rounded-md bg-canvas border border-line px-2.5 text-xs text-ink focus:outline-none focus:border-accent">
+                <option value="all">Semua kategori</option>
+              </select>
+              <button id="export-csv-btn" type="button" class="btn-step min-h-[36px] px-3 rounded-md bg-elevated border border-line text-xs font-medium text-ink hover:border-accent disabled:opacity-40" disabled>
+                Export CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto scrollbar-thin max-h-[420px]">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="sticky top-0 bg-elevated text-xs text-muted border-b border-line">
+                <tr>
+                  <th class="py-2.5 px-4 font-medium">Username</th>
+                  <th class="py-2.5 px-4 font-medium">Kategori</th>
+                  <th class="py-2.5 px-4 font-medium">Target</th>
+                  <th class="py-2.5 px-4 font-medium">Status</th>
+                  <th class="py-2.5 px-4 font-medium text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="results-body" class="divide-y divide-line">
+                <tr>
+                  <td colspan="5" class="py-10 px-4 text-center text-sm text-muted">
+                    Hasil username akan muncul secara bertahap di sini sesuai urutan kategori.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WORKERS -->
+    <section id="tab-workers" class="tab-panel hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold">Akun Worker &amp; Status FloodWait</h2>
+          <p class="text-sm text-muted mt-1">Setiap worker menjalankan jeda <code class="font-mono text-ink">10 detik</code> antar pengecekan menggunakan <code class="font-mono text-ink">StringSession</code> terenkripsi.</p>
+        </div>
+        <button id="simulate-flood-btn" type="button" class="btn-step min-h-[44px] px-4 rounded-md bg-elevated border border-line text-xs font-medium text-ink hover:border-warn self-start sm:self-auto">
+          Simulasikan FloodWait
+        </button>
+      </div>
+
+      <div id="workers-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+      <div class="rounded-lg bg-surface border border-line p-5">
+        <h3 class="text-sm font-semibold mb-3">Arsitektur Tanpa VPS</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-muted leading-relaxed">
+          <div class="rounded-md bg-canvas border border-line p-3.5">
+            <div class="text-ink font-medium mb-1">1. Frontend Web</div>
+            Deploy file statis ini ke Cloudflare Pages atau Vercel. Nol biaya server, selalu cepat dibuka dari HP atau desktop.
+          </div>
+          <div class="rounded-md bg-canvas border border-line p-3.5">
+            <div class="text-ink font-medium mb-1">2. Backend Worker</div>
+            Jalankan FastAPI + <code class="font-mono text-ink/90">scanner.py</code> di container Python always-on (Pterodactyl, Railway, Koyeb). Antrean tidak berhenti saat tab ditutup.
+          </div>
+          <div class="rounded-md bg-canvas border border-line p-3.5">
+            <div class="text-ink font-medium mb-1">3. DB &amp; Sesi Eksternal</div>
+            Simpan tabel <code class="font-mono text-ink/90">scan</code>, <code class="font-mono text-ink/90">hasil</code>, dan <code class="font-mono text-ink/90">StringSession</code> di Supabase/Neon/Turso agar aman meski container restart.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORY -->
+    <section id="tab-history" class="tab-panel hidden space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">Riwayat Scan</h2>
+          <p class="text-sm text-muted mt-0.5">Tersimpan otomatis selama sesi browser atau di database eksternal pada mode produksi.</p>
+        </div>
+        <button id="clear-history-btn" type="button" class="btn-step min-h-[40px] px-3 rounded-md bg-elevated border border-line text-xs text-muted hover:text-danger">
+          Bersihkan Riwayat
+        </button>
+      </div>
+
+      <div class="rounded-lg bg-surface border border-line overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-elevated text-xs text-muted border-b border-line">
+              <tr>
+                <th class="py-2.5 px-4 font-medium">Target</th>
+                <th class="py-2.5 px-4 font-medium">Status</th>
+                <th class="py-2.5 px-4 font-medium">Progres</th>
+                <th class="py-2.5 px-4 font-medium">Tersedia</th>
+                <th class="py-2.5 px-4 font-medium">Waktu</th>
+              </tr>
+            </thead>
+            <tbody id="history-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden rounded-md bg-elevated border border-line px-4 py-2.5 text-xs font-medium text-ink shadow-lg" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const ORDER = [
+        'on_point', 'semi_on_point', 'canon', 'scanon', 'tamping',
+        'tamdal', 'ganti_huruf', 'kurang_huruf', 'pindah_huruf'
+      ];
+      const LABEL = {
+        on_point: 'On Point',
+        semi_on_point: 'Semi On Point',
+        canon: 'Canon',
+        scanon: 'Scanon',
+        tamping: 'Tamping',
+        tamdal: 'Tamdal',
+        ganti_huruf: 'Ganti Huruf',
+        kurang_huruf: 'Kurang Huruf',
+        pindah_huruf: 'Pindah Huruf',
+      };
+      const HURUF = 'abcdefghijklmnopqrstuvwxyz';
+      const STORAGE_KEY = 'tg_scanner_web_state_v1';
+      const QUOTA_LIMIT = 20;
+
+      // Exact port of scanner.py valid() and kandidat()
+      const valid = (u) => /^[a-z]{5,32}$/.test(u);
+
+      function generateCandidates(kata, selectedSet) {
+        const n = kata.length;
+        const semua = {
+          on_point: new Set([kata]),
+          semi_on_point: new Set([...Array(n)].map((_, i) => kata.slice(0, i) + kata[i] + kata.slice(i))),
+          canon: new Set(
+            [...kata].map((c, i) => (c === 'i' || c === 'l') ? kata.slice(0, i) + (c === 'i' ? 'l' : 'i') + kata.slice(i + 1) : null).filter(Boolean)
+          ),
+          scanon: new Set([kata + 's']),
+          tamping: new Set([...HURUF].flatMap((c) => [c + kata, kata + c])),
+          tamdal: new Set([...Array(Math.max(0, n - 1))].flatMap((_, idx) => [...HURUF].map((c) => kata.slice(0, idx + 1) + c + kata.slice(idx + 1)))),
+          ganti_huruf: new Set([...Array(n)].flatMap((_, i) => [...HURUF].filter((c) => c !== kata[i]).map((c) => kata.slice(0, i) + c + kata.slice(i + 1)))),
+          kurang_huruf: new Set([...Array(n)].map((_, i) => kata.slice(0, i) + kata.slice(i + 1))),
+          pindah_huruf: new Set([...Array(Math.max(0, n - 1))].map((_, i) => kata[i] !== kata[i + 1] ? kata.slice(0, i) + kata[i + 1] + kata[i] + kata.slice(i + 2) : null).filter(Boolean)),
+        };
+
+        const seen = new Set();
+        const out = [];
+        for (const key of ORDER) {
+          if (!selectedSet.has(key)) continue;
+          const sorted = [...semua[key]].sort();
+          for (const u of sorted) {
+            if (seen.has(u) || !valid(u)) continue;
+            seen.add(u);
+            out.push({ kategori: key, username: u });
+          }
+        }
+        return out;
+      }
+
+      const defaultState = {
+        selectedCriteria: ['on_point', 'semi_on_point', 'canon', 'scanon'],
+        mode: 1,
+        usedToday: 0,
+        nextScanId: 1,
+        scans: [],
+        results: [],
+        workers: [
+          { id: 1, nama: 'Worker Alpha (@alpha_chk)', scope: 'public', active: true, blockedUntil: 0, checked: 142 },
+          { id: 2, nama: 'Worker Beta (@beta_chk)', scope: 'public', active: true, blockedUntil: 0, checked: 118 },
+          { id: 3, nama: 'Owner Private (@vault_w)', scope: 'private', active: true, blockedUntil: 0, checked: 34 },
+        ],
+      };
+
+      let state = loadState();
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(defaultState);
+          const parsed = JSON.parse(raw);
+          return { ...structuredClone(defaultState), ...parsed };
+        } catch {
+          return structuredClone(defaultState);
+        }
+      }
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }
+
+      // DOM refs
+      const baseWordsEl = document.getElementById('base-words');
+      const inputFeedbackEl = document.getElementById('input-feedback');
+      const criteriaGridEl = document.getElementById('criteria-grid');
+      const toggleAllBtn = document.getElementById('toggle-all-criteria');
+      const previewCountEl = document.getElementById('preview-count');
+      const previewEtaEl = document.getElementById('preview-eta');
+      const startBtn = document.getElementById('start-scan-btn');
+      const quotaBadgeEl = document.getElementById('quota-badge');
+      const queueListEl = document.getElementById('queue-list');
+      const queueBadgeEl = document.getElementById('queue-badge');
+      const cancelAllBtn = document.getElementById('cancel-all-btn');
+      const resultsBodyEl = document.getElementById('results-body');
+      const availBadgeEl = document.getElementById('avail-badge');
+      const filterStatusEl = document.getElementById('filter-status');
+      const filterCatEl = document.getElementById('filter-cat');
+      const exportCsvBtn = document.getElementById('export-csv-btn');
+      const workersGridEl = document.getElementById('workers-grid');
+      const historyBodyEl = document.getElementById('history-body');
+      const toastEl = document.getElementById('toast');
+
+      // Populate category filter
+      ORDER.forEach((k) => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = LABEL[k];
+        filterCatEl.appendChild(opt);
+      });
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+      }
+
+      function formatDuration(sec) {
+        if (sec < 60) return `${Math.ceil(sec)} dtk`;
+        const m = Math.floor(sec / 60);
+        const s = Math.ceil(sec % 60);
+        if (m < 60) return `${m}m ${s}d`;
+        const h = Math.floor(m / 60);
+        return `${h}j ${m % 60}m`;
+      }
+
+      function formatTime(ts) {
+        return new Date(ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      }
+
+      function activePublicWorkers() {
+        const now = Date.now();
+        return state.workers.filter((w) => w.active && w.scope === 'public' && w.blockedUntil <= now).length || 1;
+      }
+
+      function parseInputWords() {
+        const raw = baseWordsEl.value.split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+        const unique = [...new Set(raw)];
+        return {
+          ok: unique.filter(valid),
+          invalid: unique.filter((w) => !valid(w)),
+        };
+      }
+
+      function renderCriteria() {
+        criteriaGridEl.innerHTML = '';
+        const selected = new Set(state.selectedCriteria);
+        ORDER.forEach((k) => {
+          const isOn = selected.has(k);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `chip-toggle min-h-[40px] px-3 rounded-md border text-xs font-medium flex items-center justify-between gap-2 text-left ${
+            isOn ? 'bg-accent/10 border-accent/60 text-ink' : 'bg-canvas border-line text-muted hover:text-ink hover:border-line/80'
+          }`;
+          btn.setAttribute('aria-pressed', String(isOn));
+          btn.innerHTML = `<span class="truncate">${LABEL[k]}</span><span class="h-2 w-2 rounded-full shrink-0 ${isOn ? 'bg-accent' : 'bg-line'}"></span>`;
+          btn.addEventListener('click', () => {
+            if (selected.has(k)) selected.delete(k); else selected.add(k);
+            state.selectedCriteria = ORDER.filter((x) => selected.has(x));
+            saveState();
+            renderCriteria();
+            updatePreview();
+          });
+          criteriaGridEl.appendChild(btn);
+        });
+        toggleAllBtn.textContent = selected.size === ORDER.length ? 'Kosongkan' : 'Pilih semua';
+      }
+
+      function updatePreview() {
+        const { ok, invalid } = parseInputWords();
+        const selected = new Set(state.selectedCriteria);
+        const total = ok.reduce((sum, w) => sum + generateCandidates(w, selected).length, 0);
+        const workers = activePublicWorkers();
+        const eta = (total * 10) / workers;
+
+        previewCountEl.textContent = total.toLocaleString('id-ID');
+        previewEtaEl.textContent = formatDuration(eta);
+        quotaBadgeEl.textContent = `Kuota ${state.usedToday}/${QUOTA_LIMIT}`;
+
+        const msgs = [];
+        if (ok.length) msgs.push(`<span class="text-ok">${ok.length} valid</span>`);
+        if (invalid.length) msgs.push(`<span class="text-danger">${invalid.length} ditolak (${invalid.slice(0, 3).join(', ')})</span>`);
+        if (!selected.size) msgs.push('<span class="text-warn">Pilih minimal 1 kriteria</span>');
+        inputFeedbackEl.innerHTML = msgs.join(' · ');
+
+        startBtn.disabled = !ok.length || !selected.size || total === 0 || state.usedToday >= QUOTA_LIMIT;
+      }
+
+      function renderQueue() {
+        const active = state.scans.filter((s) => s.status === 'antri' || s.status === 'berjalan');
+        queueBadgeEl.textContent = `${active.length} aktif`;
+        cancelAllBtn.classList.toggle('hidden', active.length < 2);
+
+        if (!active.length) {
+          queueListEl.innerHTML = `<div class="px-5 py-8 text-center text-sm text-muted">Belum ada target di antrean. Masukkan kata dasar lalu tekan <span class="text-ink font-medium">Masukkan ke Antrean Scan</span>.</div>`;
+          return;
+        }
+
+        queueListEl.innerHTML = active.map((s) => {
+          const pct = s.total ? Math.round((s.checked / s.total) * 100) : 100;
+          const isRunning = s.status === 'berjalan';
+          return `
+            <div class="px-5 py-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-3 flex-wrap">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="font-mono font-semibold text-sm text-ink">${s.kata}</span>
+                    <span class="text-[11px] font-medium px-2 py-0.5 rounded border ${
+                      isRunning ? 'bg-accent/10 border-accent/40 text-accent' : 'bg-elevated border-line text-muted'
+                    }">${isRunning ? 'Sedang dicek' : 'Menunggu'}</span>
+                  </div>
+                  <p class="text-xs text-muted mt-1 tabular">
+                    Diperiksa <span class="text-ink font-mono">${s.checked}/${s.total}</span> (${pct}%) ·
+                    Kategori: <span class="text-ink">${LABEL[s.currentCat] || '-'}</span> ·
+                    Tersedia: <span class="text-ok font-mono">${s.found}</span>
+                  </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button data-action="skip" data-id="${s.id}" class="btn-step min-h-[36px] px-3 rounded-md bg-elevated border border-line text-xs font-medium text-ink hover:border-accent">
+                    Skip dahulu
+                  </button>
+                  <button data-action="cancel" data-id="${s.id}" class="btn-step min-h-[36px] px-3 rounded-md bg-elevated border border-line text-xs font-medium text-muted hover:text-danger hover:border-danger/50">
+                    Batalkan
+                  </button>
+                </div>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-canvas overflow-hidden">
+                <div class="h-full bg-accent transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        queueListEl.querySelectorAll('button[data-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.id);
+            const action = btn.dataset.action;
+            if (action === 'skip') skipScan(id);
+            if (action === 'cancel') cancelScan(id);
+          });
+        });
+      }
+
+      function renderResults() {
+        const statusFilter = filterStatusEl.value;
+        const catFilter = filterCatEl.value;
+        const availCount = state.results.filter((r) => r.status === 'tersedia').length;
+        availBadgeEl.textContent = `${availCount} tersedia`;
+        exportCsvBtn.disabled = state.results.length === 0;
+
+        const filtered = state.results.filter((r) => {
+          if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+          if (catFilter !== 'all' && r.kategori !== catFilter) return false;
+          return true;
+        });
+
+        if (!filtered.length) {
+          resultsBodyEl.innerHTML = `<tr><td colspan="5" class="py-10 px-4 text-center text-sm text-muted">Belum ada hasil yang cocok dengan filter ini.</td></tr>`;
+          return;
+        }
+
+        resultsBodyEl.innerHTML = filtered.slice(0, 200).map((r) => {
+          const badge = r.status === 'tersedia'
+            ? 'bg-ok/10 text-ok border-ok/30'
+            : r.status === 'dipakai'
+              ? 'bg-elevated text-muted border-line'
+              : 'bg-danger/10 text-danger border-danger/30';
+          return `
+            <tr class="hover:bg-elevated/50 transition-colors">
+              <td class="py-2.5 px-4 font-mono text-xs sm:text-sm text-ink">@${r.username}</td>
+              <td class="py-2.5 px-4 text-xs text-muted">${LABEL[r.kategori] || r.kategori}</td>
+              <td class="py-2.5 px-4 font-mono text-xs text-muted">${r.kata}</td>
+              <td class="py-2.5 px-4">
+                <span class="inline-block text-[11px] font-medium px-2 py-0.5 rounded border ${badge}">${r.status}</span>
+              </td>
+              <td class="py-2.5 px-4 text-right">
+                <button data-copy="@${r.username}" class="btn-step min-h-[32px] px-2.5 rounded border border-line bg-canvas text-[11px] text-muted hover:text-ink hover:border-accent">
+                  Salin
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        resultsBodyEl.querySelectorAll('button[data-copy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            navigator.clipboard?.writeText(btn.dataset.copy).then(() => showToast(`${btn.dataset.copy} disalin`)).catch(() => showToast('Gagal menyalin'));
+          });
+        });
+      }
+
+      function renderWorkers() {
+        const now = Date.now();
+        const activeCount = state.workers.filter((w) => w.active && w.blockedUntil <= now).length;
+        document.getElementById('conn-label').textContent = `Mode Pratinjau · ${activeCount} worker siap`;
+
+        workersGridEl.innerHTML = state.workers.map((w) => {
+          const remSec = Math.max(0, Math.ceil((w.blockedUntil - now) / 1000));
+          const isFlood = remSec > 0;
+          return `
+            <div class="rounded-lg bg-surface border border-line p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold truncate">${w.nama}</div>
+                  <div class="text-xs text-muted mt-0.5">Scope: <span class="text-ink">${w.scope === 'public' ? 'Publik' : 'Private'}</span></div>
+                </div>
+                <span class="text-[11px] font-medium px-2 py-0.5 rounded border shrink-0 ${
+                  isFlood ? 'bg-warn/10 border-warn/40 text-warn' : 'bg-ok/10 border-ok/30 text-ok'
+                }">${isFlood ? `FloodWait ${remSec}d` : 'Siap'}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs pt-2 border-t border-line">
+                <span class="text-muted">Total dicek</span>
+                <span class="font-mono tabular text-ink">${w.checked}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderHistory() {
+        if (!state.scans.length) {
+          historyBodyEl.innerHTML = `<tr><td colspan="5" class="py-10 px-4 text-center text-sm text-muted">Belum ada riwayat scan.</td></tr>`;
+          return;
+        }
+        historyBodyEl.innerHTML = [...state.scans].reverse().map((s) => {
+          const stClass = s.status === 'selesai'
+            ? 'text-ok'
+            : s.status === 'dibatalkan'
+              ? 'text-danger'
+              : 'text-accent';
+          return `
+            <tr>
+              <td class="py-2.5 px-4 font-mono text-sm text-ink">${s.kata}</td>
+              <td class="py-2.5 px-4 text-xs font-medium ${stClass}">${s.status}</td>
+              <td class="py-2.5 px-4 font-mono text-xs tabular text-muted">${s.checked}/${s.total}</td>
+              <td class="py-2.5 px-4 font-mono text-xs tabular text-ok">${s.found}</td>
+              <td class="py-2.5 px-4 text-xs text-muted tabular">${formatTime(s.waktu)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function skipScan(id) {
+        const idx = state.scans.findIndex((s) => s.id === id);
+        if (idx === -1) return;
+        const [item] = state.scans.splice(idx, 1);
+        item.status = 'antri';
+        state.scans.push(item);
+        saveState();
+        renderQueue();
+        showToast(`Target '${item.kata}' dipindah ke belakang antrean.`);
+      }
+
+      function cancelScan(id) {
+        const s = state.scans.find((x) => x.id === id);
+        if (!s) return;
+        s.status = 'dibatalkan';
+        saveState();
+        renderQueue();
+        renderHistory();
+        showToast(`Scan '${s.kata}' dihentikan. Hasil tersedia tetap disimpan.`);
+      }
+
+      // Deterministic pseudo-status for preview simulation (matches real Telegram outcomes)
+      function simulateCheck(username) {
+        let h = 0;
+        for (let i = 0; i < username.length; i++) h = (h * 31 + username.charCodeAt(i)) >>> 0;
+        const mod = h % 100;
+        if (mod < 28) return 'tersedia';
+        if (mod < 88) return 'dipakai';
+        return 'diblokir/invalid';
+      }
+
+      // Background worker tick (simulated fast 900ms cadence for preview)
+      setInterval(() => {
+        const now = Date.now();
+        const readyWorkers = state.workers.filter((w) => w.active && w.scope === 'public' && w.blockedUntil <= now);
+        if (!readyWorkers.length) { renderWorkers(); return; }
+
+        const active = state.scans.find((s) => s.status === 'berjalan') || state.scans.find((s) => s.status === 'antri');
+        if (!active) { renderWorkers(); return; }
+
+        active.status = 'berjalan';
+        const nextCand = active.queue.shift();
+        if (!nextCand) {
+          active.status = 'selesai';
+          saveState();
+          renderQueue();
+          renderHistory();
+          showToast(`Scan '${active.kata}' selesai (${active.found} tersedia).`);
+          return;
+        }
+
+        const worker = readyWorkers[active.checked % readyWorkers.length];
+        worker.checked += 1;
+
+        const status = simulateCheck(nextCand.username);
+        active.currentCat = nextCand.kategori;
+        active.checked += 1;
+        if (status === 'tersedia') active.found += 1;
+
+        state.results.unshift({
+          scanId: active.id,
+          kata: active.kata,
+          kategori: nextCand.kategori,
+          username: nextCand.username,
+          status,
+        });
+
+        if (active.queue.length === 0) {
+          active.status = 'selesai';
+          showToast(`Scan '${active.kata}' selesai (${active.found} tersedia).`);
+        }
+
+        saveState();
+        renderQueue();
+        renderResults();
+        renderHistory();
+        renderWorkers();
+      }, 900);
+
+      // Events
+      toggleAllBtn.addEventListener('click', () => {
+        state.selectedCriteria = state.selectedCriteria.length === ORDER.length ? [] : [...ORDER];
+        saveState();
+        renderCriteria();
+        updatePreview();
+      });
+
+      document.querySelectorAll('.mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.mode = Number(btn.dataset.mode);
+          document.querySelectorAll('.mode-btn').forEach((b) => {
+            const active = Number(b.dataset.mode) === state.mode;
+            b.className = `mode-btn px-2.5 py-1 rounded text-xs font-medium ${active ? 'bg-elevated text-ink' : 'text-muted hover:text-ink'}`;
+          });
+          saveState();
+        });
+      });
+
+      baseWordsEl.addEventListener('input', updatePreview);
+
+      startBtn.addEventListener('click', () => {
+        const { ok } = parseInputWords();
+        const selected = new Set(state.selectedCriteria);
+        const sisa = Math.max(0, QUOTA_LIMIT - state.usedToday);
+        const batch = ok.slice(0, sisa);
+        if (!batch.length) return;
+
+        batch.forEach((kata) => {
+          const queue = generateCandidates(kata, selected);
+          if (!queue.length) return;
+          state.scans.push({
+            id: state.nextScanId++,
+            kata,
+            mode: state.mode,
+            status: 'antri',
+            total: queue.length,
+            checked: 0,
+            found: 0,
+            currentCat: queue[0].kategori,
+            waktu: Date.now(),
+            queue,
+          });
+        });
+
+        state.usedToday += batch.length;
+        saveState();
+        updatePreview();
+        renderQueue();
+        renderHistory();
+        showToast(`${batch.length} kata ditambahkan ke antrean.`);
+      });
+
+      cancelAllBtn.addEventListener('click', () => {
+        state.scans.forEach((s) => {
+          if (s.status === 'antri' || s.status === 'berjalan') s.status = 'dibatalkan';
+        });
+        saveState();
+        renderQueue();
+        renderHistory();
+        showToast('Semua antrean aktif dibatalkan.');
+      });
+
+      filterStatusEl.addEventListener('change', renderResults);
+      filterCatEl.addEventListener('change', renderResults);
+
+      exportCsvBtn.addEventListener('click', () => {
+        const rows = [['username', 'kategori', 'target', 'status']];
+        state.results.forEach((r) => rows.push([`@${r.username}`, LABEL[r.kategori] || r.kategori, r.kata, r.status]));
+        const csv = rows.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'telegram-username-results.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.getElementById('simulate-flood-btn').addEventListener('click', () => {
+        state.workers[0].blockedUntil = Date.now() + 25000;
+        saveState();
+        renderWorkers();
+        updatePreview();
+        showToast('Worker Alpha dijeda 25 detik (simulasi FloodWait).');
+      });
+
+      document.getElementById('clear-history-btn').addEventListener('click', () => {
+        state.scans = state.scans.filter((s) => s.status === 'antri' || s.status === 'berjalan');
+        state.results = [];
+        saveState();
+        renderHistory();
+        renderResults();
+        showToast('Riwayat selesai dibersihkan.');
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const on = b.dataset.tab === target;
+            b.className = `tab-btn btn-step min-h-[40px] px-3 sm:px-4 rounded-md text-xs sm:text-sm font-medium border ${
+              on ? 'bg-elevated text-ink border-line' : 'text-muted hover:text-ink border-transparent'
+            }`;
+          });
+          document.querySelectorAll('.tab-panel').forEach((p) => {
+            p.classList.toggle('hidden', p.id !== `tab-${target}`);
+          });
+        });
+      });
+
+      // Init
+      renderCriteria();
+      updatePreview();
+      renderQueue();
+      renderResults();
+      renderWorkers();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
