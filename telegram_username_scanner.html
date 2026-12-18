@@ -1,0 +1,1471 @@
+<!doctype html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Telegram Username Scanner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Space Grotesk', 'Inter', 'system-ui', 'sans-serif'],
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            abyss: '#06090F',
+            panel: '#0D131D',
+            elevated: '#141C2A',
+            line: 'rgba(148, 163, 184, 0.14)',
+            ink: '#EDF2F7',
+            muted: '#8A9BB2',
+            accent: '#38BDF8',
+            cyan: '#22D3EE',
+            ok: '#10B981',
+            warn: '#F59E0B',
+            danger: '#F43F5E',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+
+    body {
+      background-color: #06090F;
+      color: #EDF2F7;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 15% -10%, rgba(56, 189, 248, 0.13), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 92% 0%, rgba(16, 185, 129, 0.08), transparent 55%),
+        radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
+      background-attachment: fixed;
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Layered glass-matte surface with crisp top bevel */
+    .surface-card {
+      background: linear-gradient(180deg, rgba(16, 23, 35, 0.92) 0%, rgba(11, 16, 25, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.13);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.05),
+        0 18px 40px -24px rgba(0, 0, 0, 0.85);
+      backdrop-filter: blur(12px);
+    }
+
+    .surface-hero {
+      background:
+        radial-gradient(120% 140% at 0% 0%, rgba(56, 189, 248, 0.14), transparent 52%),
+        radial-gradient(100% 120% at 100% 100%, rgba(16, 185, 129, 0.09), transparent 52%),
+        linear-gradient(180deg, rgba(15, 22, 34, 0.94) 0%, rgba(10, 15, 24, 0.96) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 24px 60px -30px rgba(0, 0, 0, 0.9);
+    }
+
+    .kpi-tile {
+      position: relative;
+      overflow: hidden;
+      background: rgba(9, 14, 22, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+    }
+    .kpi-tile:hover {
+      transform: translateY(-2px);
+      border-color: rgba(148, 163, 184, 0.24);
+      background: rgba(14, 21, 33, 0.82);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #38BDF8 0%, #0EA5E9 55%, #0284C7 100%);
+      color: #03131E;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 10px 26px -10px rgba(56, 189, 248, 0.65);
+      transition: transform 130ms ease, filter 150ms ease, box-shadow 150ms ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.07);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        0 14px 30px -10px rgba(56, 189, 248, 0.78);
+    }
+    .btn-primary:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+
+    .btn-ghost {
+      background: rgba(20, 28, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      color: #E2E8F0;
+      transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+    .btn-ghost:active:not(:disabled) { transform: translateY(1px); }
+
+    .chip-card {
+      position: relative;
+      transition: transform 130ms ease, border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+    }
+    .chip-card:hover { transform: translateY(-1px); }
+    .chip-card:active { transform: translateY(0px); }
+    .chip-card[aria-pressed="true"] {
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.15) 0%, rgba(14, 165, 233, 0.06) 100%);
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: inset 0 1px 0 rgba(125, 211, 252, 0.16), 0 6px 18px -12px rgba(56, 189, 248, 0.5);
+    }
+
+    /* Animated radar ping & scan shimmer */
+    @keyframes radar-pulse {
+      0% { transform: scale(0.85); opacity: 0.75; }
+      70% { transform: scale(2.15); opacity: 0; }
+      100% { transform: scale(2.15); opacity: 0; }
+    }
+    .ping-ring {
+      animation: radar-pulse 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes bar-sheen {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    .progress-active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent);
+      animation: bar-sheen 1.8s ease-in-out infinite;
+    }
+
+    @keyframes panel-in {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .panel-enter { animation: panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+    @keyframes row-pop {
+      from { opacity: 0; transform: translateX(-6px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .row-enter { animation: row-pop 220ms ease-out; }
+
+    .worker-card {
+      position: relative;
+      overflow: hidden;
+      transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+    }
+    .worker-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.38);
+      box-shadow: 0 20px 36px -24px rgba(56, 189, 248, 0.35);
+    }
+
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.22); border-radius: 999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.45); }
+
+    /* Focus visibility */
+    :focus-visible {
+      outline: 2px solid #38BDF8;
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col">
+  <!-- Top Command Header -->
+  <header class="sticky top-0 z-30 border-b border-line bg-abyss/80 backdrop-blur-xl">
+    <div class="mx-auto max-w-[1440px] px-4 sm:px-6 h-[68px] flex items-center justify-between gap-3">
+      <!-- Brand Mark -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="relative h-9 w-9 rounded-lg bg-gradient-to-br from-sky-500/20 to-emerald-500/10 border border-sky-400/30 flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34" />
+            <path d="M4 6h.01" />
+            <path d="M2.29 9.62A10 10 0 1 0 21.31 8.35" />
+            <path d="M16.24 7.76A6 6 0 1 0 8.23 16.67" />
+            <circle cx="12" cy="12" r="2" fill="#38BDF8" />
+            <path d="m13.41 10.59 5.66-5.66" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-display text-sm sm:text-base font-bold tracking-tight text-ink truncate">
+              tg<span class="text-accent">.</span>radar
+            </h1>
+            <span class="hidden md:inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-medium uppercase tracking-wider bg-accent/10 text-accent border border-accent/25">
+              v2
+            </span>
+          </div>
+          <p class="text-[11px] text-muted truncate hidden sm:block">Pemburu username Telegram otomatis</p>
+        </div>
+      </div>
+
+      <!-- Segmented Pill Navigation -->
+      <nav class="flex items-center gap-1 p-1 rounded-xl bg-panel/90 border border-line" aria-label="Navigasi utama">
+        <button data-tab="workspace" class="tab-btn min-h-[38px] px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-medium bg-elevated text-ink shadow-sm border border-white/10 transition-all">
+          Scanner
+        </button>
+        <button data-tab="workers" class="tab-btn min-h-[38px] px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-medium text-muted hover:text-ink border border-transparent transition-all flex items-center gap-1.5">
+          <span>Worker</span>
+          <span id="nav-worker-count" class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-white/5 text-muted tabular">0</span>
+        </button>
+        <button data-tab="history" class="tab-btn min-h-[38px] px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-medium text-muted hover:text-ink border border-transparent transition-all">
+          Riwayat
+        </button>
+      </nav>
+
+      <!-- Live Connection Pill -->
+      <button id="open-settings-btn" type="button" class="btn-ghost min-h-[40px] px-3 sm:px-3.5 rounded-xl text-xs font-medium flex items-center gap-2.5 shrink-0">
+        <span class="relative flex h-2.5 w-2.5">
+          <span id="conn-ping" class="hidden ping-ring absolute inline-flex h-full w-full rounded-full bg-ok opacity-75"></span>
+          <span id="conn-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-warn"></span>
+        </span>
+        <span id="conn-label" class="hidden sm:inline tabular">Cek server...</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 mx-auto w-full max-w-[1440px] px-4 sm:px-6 py-6 sm:py-7 space-y-6">
+    <!-- Offline / Demo Banner -->
+    <div id="offline-banner" class="hidden rounded-2xl bg-gradient-to-r from-amber-500/12 via-amber-500/6 to-transparent border border-amber-400/25 px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <div class="h-8 w-8 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shrink-0 text-warn mt-0.5 sm:mt-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 9v4" /><path d="M12 17h.01" />
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          </svg>
+        </div>
+        <div class="text-xs leading-relaxed">
+          <span class="font-semibold text-warn block sm:inline">Mode coba-coba aktif (belum tersambung ke server).</span>
+          <span class="text-muted sm:ml-1">Klik <strong class="text-ink">Atur Koneksi</strong> lalu masukkan alamat server supaya hasil ceknya asli dari Telegram.</span>
+        </div>
+      </div>
+      <button id="banner-settings-btn" type="button" class="btn-ghost min-h-[38px] px-3.5 rounded-lg text-xs font-medium shrink-0 self-start sm:self-auto">
+        Atur Koneksi
+      </button>
+    </div>
+
+    <!-- TAB 1: WORKSPACE -->
+    <section id="tab-workspace" class="tab-panel panel-enter space-y-6">
+      <!-- Hero Telemetry Summary Strip -->
+      <div class="surface-hero rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div class="space-y-1.5 max-w-xl">
+            <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-accent">Panel Scanner</p>
+            <h2 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">
+              Ketik kata dasar, biar worker yang buru.
+            </h2>
+            <p class="text-xs sm:text-sm text-muted leading-relaxed">
+              Pilih variasi huruf yang kamu incar, lalu tekan mulai. Kalau sudah tersambung ke server, proses tetap jalan di belakang layar meski tab ini ditutup.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 lg:min-w-[520px]">
+            <div class="kpi-tile rounded-xl px-3.5 py-3">
+              <div class="flex items-center justify-between text-[11px] text-muted">
+                <span>Tersedia</span>
+                <span class="h-1.5 w-1.5 rounded-full bg-ok"></span>
+              </div>
+              <div id="kpi-available" class="font-display text-2xl font-bold tabular text-ok mt-1">0</div>
+              <div class="text-[10px] font-mono text-muted/80 mt-0.5">siap klaim</div>
+            </div>
+
+            <div class="kpi-tile rounded-xl px-3.5 py-3">
+              <div class="flex items-center justify-between text-[11px] text-muted">
+                <span>Antrean</span>
+                <span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
+              </div>
+              <div id="kpi-active" class="font-display text-2xl font-bold tabular text-ink mt-1">0</div>
+              <div class="text-[10px] font-mono text-muted/80 mt-0.5">kata aktif</div>
+            </div>
+
+            <div class="kpi-tile rounded-xl px-3.5 py-3">
+              <div class="flex items-center justify-between text-[11px] text-muted">
+                <span>Sudah Dicek</span>
+                <span class="h-1.5 w-1.5 rounded-full bg-cyan"></span>
+              </div>
+              <div id="kpi-checked" class="font-display text-2xl font-bold tabular text-ink mt-1">0</div>
+              <div class="text-[10px] font-mono text-muted/80 mt-0.5">total hasil</div>
+            </div>
+
+            <div class="kpi-tile rounded-xl px-3.5 py-3">
+              <div class="flex items-center justify-between text-[11px] text-muted">
+                <span>Worker Siap</span>
+                <span class="h-1.5 w-1.5 rounded-full bg-warn"></span>
+              </div>
+              <div id="kpi-workers" class="font-display text-2xl font-bold tabular text-ink mt-1">0</div>
+              <div id="kpi-workers-sub" class="text-[10px] font-mono text-muted/80 mt-0.5">akun aktif</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Split Workspace -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Composer Column -->
+        <div class="lg:col-span-5 xl:col-span-4 space-y-5">
+          <div class="surface-card rounded-2xl p-5 sm:p-6 space-y-5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="font-display text-base font-semibold text-ink">Target Kata</h3>
+                <p class="text-xs text-muted mt-0.5">Huruf kecil a–z, 5–32 karakter. Pisahkan pakai enter atau koma.</p>
+              </div>
+              <span class="px-2 py-1 rounded-md bg-white/[0.04] border border-line text-[10px] font-mono text-muted shrink-0">a-z{5,32}</span>
+            </div>
+
+            <div>
+              <label for="base-words" class="sr-only">Kata dasar</label>
+              <div class="relative">
+                <span class="absolute left-3.5 top-3 text-accent/70 font-mono text-sm select-none pointer-events-none">@</span>
+                <textarea
+                  id="base-words"
+                  rows="3"
+                  placeholder="aurora&#10;nebula&#10;solaris"
+                  class="w-full rounded-xl bg-abyss/90 border border-line pl-8 pr-3.5 py-2.5 text-sm font-mono text-ink placeholder:text-muted/45 focus:outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 resize-y leading-relaxed transition-all"
+                >aurora</textarea>
+              </div>
+              <div id="input-feedback" class="mt-2.5 text-xs text-muted flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[18px]"></div>
+            </div>
+
+            <!-- Criteria Grid with Live Examples -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-ink tracking-tight">Variasi Pencarian</span>
+                <button id="toggle-all-criteria" type="button" class="text-xs font-medium text-accent hover:text-sky-300 min-h-[32px] px-1.5 rounded hover:bg-accent/10 transition-colors">
+                  Pilih semua
+                </button>
+              </div>
+              <div id="criteria-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-2"></div>
+            </div>
+
+            <!-- Summary & Launch -->
+            <div class="pt-4 border-t border-line space-y-3.5">
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="rounded-xl bg-abyss/80 border border-line px-3.5 py-2.5">
+                  <span class="text-[11px] text-muted block">Kandidat</span>
+                  <span id="preview-count" class="font-display font-bold text-lg tabular text-ink">0</span>
+                </div>
+                <div class="rounded-xl bg-abyss/80 border border-line px-3.5 py-2.5">
+                  <span class="text-[11px] text-muted block">Perkiraan Waktu</span>
+                  <span id="preview-eta" class="font-display font-bold text-lg tabular text-accent">0 dtk</span>
+                </div>
+              </div>
+
+              <button
+                id="start-scan-btn"
+                type="button"
+                class="btn-primary w-full min-h-[48px] rounded-xl font-display font-bold text-sm tracking-tight disabled:opacity-35 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="6 3 20 12 6 21 6 3" />
+                </svg>
+                <span>Mulai Scan Sekarang</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Live Console Column -->
+        <div class="lg:col-span-7 xl:col-span-8 space-y-6">
+          <!-- Active Queue -->
+          <div class="surface-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2.5">
+                <h3 class="font-display text-sm sm:text-base font-semibold text-ink">Antrean Aktif</h3>
+                <span id="queue-badge" class="text-[11px] font-mono tabular px-2 py-0.5 rounded-full bg-white/[0.05] border border-line text-muted">0 aktif</span>
+              </div>
+              <button id="refresh-now-btn" type="button" class="btn-ghost text-xs min-h-[34px] px-3 rounded-lg flex items-center gap-1.5">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                  <path d="M3 3v5h5" />
+                  <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                  <path d="M16 16h5v5" />
+                </svg>
+                <span>Segarkan</span>
+              </button>
+            </div>
+            <div id="queue-list" class="divide-y divide-line"></div>
+          </div>
+
+          <!-- Results Table -->
+          <div class="surface-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <h3 class="font-display text-sm sm:text-base font-semibold text-ink">Hasil Username</h3>
+                <span id="avail-badge" class="text-[11px] font-mono tabular px-2.5 py-0.5 rounded-full bg-ok/12 border border-ok/30 text-ok">0 tersedia</span>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <select id="filter-status" aria-label="Filter status" class="min-h-[38px] rounded-lg bg-abyss/90 border border-line px-3 text-xs text-ink focus:outline-none focus:border-accent">
+                  <option value="tersedia">Hanya tersedia</option>
+                  <option value="all">Semua status</option>
+                  <option value="dipakai user">Dipakai user</option>
+                  <option value="dipakai channel/grup">Dipakai channel/grup</option>
+                  <option value="diblokir/invalid">Invalid / Diblokir</option>
+                </select>
+                <select id="filter-cat" aria-label="Filter kategori" class="min-h-[38px] rounded-lg bg-abyss/90 border border-line px-3 text-xs text-ink focus:outline-none focus:border-accent">
+                  <option value="all">Semua kategori</option>
+                </select>
+                <button id="export-csv-btn" type="button" class="btn-ghost min-h-[38px] px-3.5 rounded-lg text-xs font-medium disabled:opacity-35 flex items-center gap-1.5" disabled>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" x2="12" y1="15" y2="3" />
+                  </svg>
+                  <span>CSV</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto scrollbar-thin max-h-[460px]">
+              <table class="w-full text-left border-collapse text-sm">
+                <thead class="sticky top-0 z-10 bg-panel/95 backdrop-blur text-[11px] font-mono uppercase tracking-wider text-muted border-b border-line">
+                  <tr>
+                    <th class="py-3 px-5 font-medium">Username</th>
+                    <th class="py-3 px-4 font-medium">Kategori</th>
+                    <th class="py-3 px-4 font-medium">Kata Dasar</th>
+                    <th class="py-3 px-4 font-medium">Status</th>
+                    <th class="py-3 px-5 font-medium text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="results-body" class="divide-y divide-line"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WORKERS -->
+    <section id="tab-workers" class="tab-panel panel-enter hidden space-y-6">
+      <div class="surface-hero rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-accent">Node Telegram</p>
+          <h2 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink">Akun Worker</h2>
+          <p class="text-xs sm:text-sm text-muted">Tambah, pantau jeda istirahat (FloodWait), atau hapus akun pekerja langsung dari web tanpa restart server.</p>
+        </div>
+        <button id="open-add-worker-btn" type="button" class="btn-primary min-h-[46px] px-5 rounded-xl text-xs sm:text-sm font-display font-bold flex items-center justify-center gap-2 self-start sm:self-auto shrink-0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" x2="12" y1="5" y2="19" /><line x1="5" x2="19" y1="12" y2="12" />
+          </svg>
+          <span>Tambah Worker</span>
+        </button>
+      </div>
+      <div id="workers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- TAB 3: HISTORY -->
+    <section id="tab-history" class="tab-panel panel-enter hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <p class="text-[11px] font-mono uppercase tracking-[0.16em] text-accent">Log Aktivitas</p>
+          <h2 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-ink mt-0.5">Riwayat Scan</h2>
+          <p class="text-xs sm:text-sm text-muted mt-0.5">Semua kata yang pernah diuji beserta ringkasan progres dan hasil yang tersedia.</p>
+        </div>
+        <span id="history-count-badge" class="text-xs font-mono text-muted px-3 py-1.5 rounded-lg bg-panel border border-line self-start sm:self-auto tabular">0 catatan</span>
+      </div>
+      <div class="surface-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto scrollbar-thin">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-panel/90 text-[11px] font-mono uppercase tracking-wider text-muted border-b border-line">
+              <tr>
+                <th class="py-3.5 px-5 font-medium">Kata Dasar</th>
+                <th class="py-3.5 px-4 font-medium">Status</th>
+                <th class="py-3.5 px-4 font-medium">Progres</th>
+                <th class="py-3.5 px-4 font-medium">Tersedia</th>
+                <th class="py-3.5 px-5 font-medium text-right">Waktu</th>
+              </tr>
+            </thead>
+            <tbody id="history-body" class="divide-y divide-line"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="surface-card w-full max-w-md rounded-2xl p-6 space-y-5 panel-enter">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-display text-base font-bold text-ink">Koneksi Server</h3>
+          <p class="text-xs text-muted mt-1 leading-relaxed">Kosongkan alamat kalau kamu membuka halaman ini langsung dari domain servernya.</p>
+        </div>
+        <button id="close-settings-btn" type="button" class="h-8 w-8 rounded-lg hover:bg-white/10 text-muted hover:text-ink flex items-center justify-center text-lg leading-none" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="space-y-3.5">
+        <div>
+          <label for="api-url-input" class="block text-xs font-medium text-ink mb-1.5">Alamat Server (URL)</label>
+          <input id="api-url-input" type="url" placeholder="https://scanner-kamu.up.railway.app" class="w-full min-h-[42px] rounded-xl bg-abyss border border-line px-3.5 text-xs font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:border-accent" />
+        </div>
+        <div>
+          <label for="api-key-input" class="block text-xs font-medium text-ink mb-1.5">Kunci Akses / API Key (opsional)</label>
+          <input id="api-key-input" type="password" placeholder="Sama dengan WEB_API_KEY di server" class="w-full min-h-[42px] rounded-xl bg-abyss border border-line px-3.5 text-xs font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:border-accent" />
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="cancel-settings-btn" type="button" class="btn-ghost min-h-[42px] px-4 rounded-xl text-xs font-medium">
+          Batal
+        </button>
+        <button id="save-settings-btn" type="button" class="btn-primary min-h-[42px] px-5 rounded-xl text-xs font-display font-bold">
+          Simpan &amp; Sambungkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Worker Modal -->
+  <div id="add-worker-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="surface-card w-full max-w-md rounded-2xl p-6 space-y-5 panel-enter">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-display text-base font-bold text-ink">Tambah Akun Worker</h3>
+          <p id="worker-step-subtitle" class="text-xs text-muted mt-1 leading-relaxed">Pakai akun Telegram cadangan, bukan akun pribadi utama.</p>
+        </div>
+        <button id="close-worker-modal-btn" type="button" class="h-8 w-8 rounded-lg hover:bg-white/10 text-muted hover:text-ink flex items-center justify-center text-lg leading-none" aria-label="Tutup">&times;</button>
+      </div>
+
+      <!-- Mini step indicator -->
+      <div class="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider">
+        <span id="step-pill-1" class="px-2.5 py-1 rounded-full bg-accent/15 text-accent border border-accent/40">1. Nomor</span>
+        <span class="h-px flex-1 bg-line"></span>
+        <span id="step-pill-2" class="px-2.5 py-1 rounded-full bg-white/[0.04] text-muted border border-line">2. OTP</span>
+        <span class="h-px flex-1 bg-line"></span>
+        <span id="step-pill-3" class="px-2.5 py-1 rounded-full bg-white/[0.04] text-muted border border-line">3. 2FA</span>
+      </div>
+
+      <!-- Step 1: Phone & Scope -->
+      <div id="worker-step-phone" class="space-y-3.5">
+        <div>
+          <label for="worker-scope-input" class="block text-xs font-medium text-ink mb-1.5">Dipakai untuk siapa?</label>
+          <select id="worker-scope-input" class="w-full min-h-[42px] rounded-xl bg-abyss border border-line px-3.5 text-xs text-ink focus:outline-none focus:border-accent">
+            <option value="public">Publik (semua user)</option>
+            <option value="private">Private (khusus pemilik)</option>
+          </select>
+        </div>
+        <div>
+          <label for="worker-phone-input" class="block text-xs font-medium text-ink mb-1.5">Nomor Telepon Telegram</label>
+          <input id="worker-phone-input" type="tel" placeholder="+628123456789" class="w-full min-h-[42px] rounded-xl bg-abyss border border-line px-3.5 text-xs font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:border-accent" />
+        </div>
+        <button id="worker-send-code-btn" type="button" class="btn-primary w-full min-h-[44px] rounded-xl text-xs font-display font-bold">
+          Kirim Kode OTP
+        </button>
+      </div>
+
+      <!-- Step 2: OTP -->
+      <div id="worker-step-code" class="hidden space-y-3.5">
+        <div>
+          <label for="worker-code-input" class="block text-xs font-medium text-ink mb-1.5">Kode OTP dari Aplikasi Telegram</label>
+          <input id="worker-code-input" type="text" inputmode="numeric" placeholder="contoh: 12345" class="w-full min-h-[42px] rounded-xl bg-abyss border border-line px-3.5 text-sm font-mono tracking-[0.2em] text-ink placeholder:text-muted/50 placeholder:tracking-normal focus:outline-none focus:border-accent" />
+        </div>
+        <button id="worker-verify-code-btn" type="button" class="btn-primary w-full min-h-[44px] rounded-xl text-xs font-display font-bold">
+          Verifikasi Kode
+        </button>
+      </div>
+
+      <!-- Step 3: 2FA -->
+      <div id="worker-step-2fa" class="hidden space-y-3.5">
+        <div>
+          <label for="worker-2fa-input" class="block text-xs font-medium text-ink mb-1.5">Password 2FA Akun Telegram</label>
+          <input id="worker-2fa-input" type="password" placeholder="Masukkan password verifikasi dua langkah" class="w-full min-h-[42px] rounded-xl bg-abyss border border-line px-3.5 text-xs font-mono text-ink placeholder:text-muted/50 focus:outline-none focus:border-accent" />
+        </div>
+        <button id="worker-verify-2fa-btn" type="button" class="btn-primary w-full min-h-[44px] rounded-xl text-xs font-display font-bold">
+          Selesai &amp; Aktifkan Worker
+        </button>
+      </div>
+
+      <p id="worker-modal-error" class="hidden rounded-lg bg-danger/10 border border-danger/30 px-3 py-2 text-xs text-danger"></p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden rounded-xl bg-elevated/95 backdrop-blur border border-accent/35 px-4 py-3 text-xs font-medium text-ink shadow-2xl flex items-center gap-2" role="status" aria-live="polite">
+    <span class="h-2 w-2 rounded-full bg-accent shrink-0"></span>
+    <span id="toast-text"></span>
+  </div>
+
+  <script>
+    (() => {
+      const ORDER = [
+        'on_point', 'semi_on_point', 'canon', 'scanon', 'tamping',
+        'tamdal', 'ganti_huruf', 'kurang_huruf', 'pindah_huruf'
+      ];
+      const LABEL = {
+        on_point: 'On Point',
+        semi_on_point: 'Semi On Point',
+        canon: 'Canon',
+        scanon: 'Scanon',
+        tamping: 'Tamping',
+        tamdal: 'Tamdal',
+        ganti_huruf: 'Ganti Huruf',
+        kurang_huruf: 'Kurang Huruf',
+        pindah_huruf: 'Pindah Huruf',
+      };
+      const HINT = {
+        on_point: 'aurora',
+        semi_on_point: 'aaurora',
+        canon: 'i ↔ l',
+        scanon: 'auroras',
+        tamping: 'xaurora',
+        tamdal: 'auxrora',
+        ganti_huruf: 'aurorb',
+        kurang_huruf: 'auror',
+        pindah_huruf: 'aruora',
+      };
+      const HURUF = 'abcdefghijklmnopqrstuvwxyz';
+      const CFG_KEY = 'tg_scanner_cfg_v2';
+      const DEMO_KEY = 'tg_scanner_demo_v2';
+
+      const valid = (u) => /^[a-z]{5,32}$/.test(u);
+
+      function generateCandidates(kata, selectedSet) {
+        const n = kata.length;
+        const semua = {
+          on_point: new Set([kata]),
+          semi_on_point: new Set([...Array(n)].map((_, i) => kata.slice(0, i) + kata[i] + kata.slice(i))),
+          canon: new Set([...kata].map((c, i) => (c === 'i' || c === 'l') ? kata.slice(0, i) + (c === 'i' ? 'l' : 'i') + kata.slice(i + 1) : null).filter(Boolean)),
+          scanon: new Set([kata + 's']),
+          tamping: new Set([...HURUF].flatMap((c) => [c + kata, kata + c])),
+          tamdal: new Set([...Array(Math.max(0, n - 1))].flatMap((_, idx) => [...HURUF].map((c) => kata.slice(0, idx + 1) + c + kata.slice(idx + 1)))),
+          ganti_huruf: new Set([...Array(n)].flatMap((_, i) => [...HURUF].filter((c) => c !== kata[i]).map((c) => kata.slice(0, i) + c + kata.slice(i + 1)))),
+          kurang_huruf: new Set([...Array(n)].map((_, i) => kata.slice(0, i) + kata.slice(i + 1))),
+          pindah_huruf: new Set([...Array(Math.max(0, n - 1))].map((_, i) => kata[i] !== kata[i + 1] ? kata.slice(0, i) + kata[i + 1] + kata[i] + kata.slice(i + 2) : null).filter(Boolean)),
+        };
+        const seen = new Set();
+        const out = [];
+        for (const key of ORDER) {
+          if (!selectedSet.has(key)) continue;
+          for (const u of [...semua[key]].sort()) {
+            if (seen.has(u) || !valid(u)) continue;
+            seen.add(u);
+            out.push({ kategori: key, username: u });
+          }
+        }
+        return out;
+      }
+
+      let cfg = loadJson(CFG_KEY, { apiUrl: '', apiKey: '', criteria: ['on_point', 'semi_on_point', 'canon', 'scanon'] });
+      let demo = loadJson(DEMO_KEY, { nextId: 1, scans: [], results: [] });
+      let isLive = false;
+      let liveWorkers = [];
+      let liveScans = [];
+      let liveResults = [];
+      let activeLoginId = null;
+
+      function loadJson(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? { ...fallback, ...JSON.parse(raw) } : structuredClone(fallback);
+        } catch {
+          return structuredClone(fallback);
+        }
+      }
+      function saveCfg() { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {} }
+      function saveDemo() { try { localStorage.setItem(DEMO_KEY, JSON.stringify(demo)); } catch {} }
+
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function apiBase() {
+        const custom = (cfg.apiUrl || '').trim().replace(/\/+$/, '');
+        if (custom) return custom;
+        if (location.protocol === 'http:' || location.protocol === 'https:') return location.origin;
+        return '';
+      }
+
+      async function apiFetch(path, options = {}) {
+        const base = apiBase();
+        if (!base) throw new Error('no-server');
+        const headers = { ...(options.headers || {}) };
+        if (cfg.apiKey) headers['X-API-Key'] = cfg.apiKey;
+        if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+        const res = await fetch(`${base}${path}`, { ...options, headers });
+        if (!res.ok) {
+          let msg = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            if (j?.detail) msg = j.detail;
+          } catch {
+            const t = await res.text().catch(() => '');
+            if (t) msg = t;
+          }
+          throw new Error(msg);
+        }
+        return res;
+      }
+
+      // DOM refs
+      const baseWordsEl = document.getElementById('base-words');
+      const inputFeedbackEl = document.getElementById('input-feedback');
+      const criteriaGridEl = document.getElementById('criteria-grid');
+      const toggleAllBtn = document.getElementById('toggle-all-criteria');
+      const previewCountEl = document.getElementById('preview-count');
+      const previewEtaEl = document.getElementById('preview-eta');
+      const startBtn = document.getElementById('start-scan-btn');
+      const queueListEl = document.getElementById('queue-list');
+      const queueBadgeEl = document.getElementById('queue-badge');
+      const resultsBodyEl = document.getElementById('results-body');
+      const availBadgeEl = document.getElementById('avail-badge');
+      const filterStatusEl = document.getElementById('filter-status');
+      const filterCatEl = document.getElementById('filter-cat');
+      const exportCsvBtn = document.getElementById('export-csv-btn');
+      const workersGridEl = document.getElementById('workers-grid');
+      const historyBodyEl = document.getElementById('history-body');
+      const historyCountBadgeEl = document.getElementById('history-count-badge');
+      const navWorkerCountEl = document.getElementById('nav-worker-count');
+      const connDotEl = document.getElementById('conn-dot');
+      const connPingEl = document.getElementById('conn-ping');
+      const connLabelEl = document.getElementById('conn-label');
+      const offlineBannerEl = document.getElementById('offline-banner');
+      const settingsModalEl = document.getElementById('settings-modal');
+      const apiUrlInputEl = document.getElementById('api-url-input');
+      const apiKeyInputEl = document.getElementById('api-key-input');
+      const addWorkerModalEl = document.getElementById('add-worker-modal');
+      const workerStepPhoneEl = document.getElementById('worker-step-phone');
+      const workerStepCodeEl = document.getElementById('worker-step-code');
+      const workerStep2faEl = document.getElementById('worker-step-2fa');
+      const workerModalErrEl = document.getElementById('worker-modal-error');
+      const workerSubtitleEl = document.getElementById('worker-step-subtitle');
+      const toastEl = document.getElementById('toast');
+      const toastTextEl = document.getElementById('toast-text');
+
+      // KPI refs
+      const kpiAvailableEl = document.getElementById('kpi-available');
+      const kpiActiveEl = document.getElementById('kpi-active');
+      const kpiCheckedEl = document.getElementById('kpi-checked');
+      const kpiWorkersEl = document.getElementById('kpi-workers');
+      const kpiWorkersSubEl = document.getElementById('kpi-workers-sub');
+
+      ORDER.forEach((k) => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = LABEL[k];
+        filterCatEl.appendChild(opt);
+      });
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastTextEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2800);
+      }
+
+      function formatDuration(sec) {
+        if (sec < 60) return `${Math.ceil(sec)} dtk`;
+        const m = Math.floor(sec / 60);
+        const s = Math.ceil(sec % 60);
+        if (m < 60) return `${m}m ${s}d`;
+        return `${Math.floor(m / 60)}j ${m % 60}m`;
+      }
+
+      function formatTime(ts) {
+        const ms = ts > 1e12 ? ts : ts * 1000;
+        return new Date(ms).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      }
+
+      function parseInputWords() {
+        const raw = baseWordsEl.value.split(/[\s,]+/).map((s) => s.trim().toLowerCase()).filter(Boolean);
+        const unique = [...new Set(raw)];
+        return { ok: unique.filter(valid), invalid: unique.filter((w) => !valid(w)) };
+      }
+
+      function currentWorkers() {
+        if (isLive) return liveWorkers;
+        return [
+          { id: 1, nama: 'Worker Demo 1', scope: 'public', source: 'demo', status: 'siap', flood_wait_seconds: 0 },
+          { id: 2, nama: 'Worker Demo 2', scope: 'public', source: 'demo', status: 'siap', flood_wait_seconds: 0 },
+        ];
+      }
+
+      function readyWorkerCount() {
+        const list = currentWorkers();
+        const n = list.filter((w) => w.status === 'siap' && !(w.flood_wait_seconds > 0)).length;
+        return n || 1;
+      }
+
+      function updateKPIs() {
+        const scans = isLive ? liveScans : demo.scans;
+        const results = isLive ? liveResults : demo.results;
+        const workers = currentWorkers();
+        const avail = results.filter((r) => r.status === 'tersedia').length;
+        const active = scans.filter((s) => s.status === 'antri' || s.status === 'berjalan').length;
+        const ready = workers.filter((w) => w.status === 'siap' && !(w.flood_wait_seconds > 0)).length;
+
+        kpiAvailableEl.textContent = avail.toLocaleString('id-ID');
+        kpiActiveEl.textContent = active.toLocaleString('id-ID');
+        kpiCheckedEl.textContent = results.length.toLocaleString('id-ID');
+        kpiWorkersEl.textContent = ready.toLocaleString('id-ID');
+        kpiWorkersSubEl.textContent = isLive ? `dari ${workers.length} akun` : 'mode simulasi';
+        navWorkerCountEl.textContent = workers.length;
+      }
+
+      function renderCriteria() {
+        criteriaGridEl.innerHTML = '';
+        const selected = new Set(cfg.criteria);
+        ORDER.forEach((k) => {
+          const isOn = selected.has(k);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `chip-card min-h-[54px] px-3 py-2 rounded-xl border text-left flex flex-col justify-between gap-0.5 ${
+            isOn
+              ? 'text-ink'
+              : 'bg-abyss/60 border-line text-muted hover:text-ink hover:border-white/20'
+          }`;
+          btn.setAttribute('aria-pressed', String(isOn));
+          btn.innerHTML = `
+            <span class="flex items-center justify-between gap-2 w-full">
+              <span class="text-xs font-semibold truncate">${LABEL[k]}</span>
+              <span class="h-2 w-2 rounded-full shrink-0 transition-colors ${isOn ? 'bg-accent shadow-[0_0_8px_rgba(56,189,248,0.8)]' : 'bg-white/15'}"></span>
+            </span>
+            <span class="text-[10px] font-mono ${isOn ? 'text-accent/90' : 'text-muted/70'} truncate">${HINT[k]}</span>
+          `;
+          btn.addEventListener('click', () => {
+            if (selected.has(k)) selected.delete(k); else selected.add(k);
+            cfg.criteria = ORDER.filter((x) => selected.has(x));
+            saveCfg();
+            renderCriteria();
+            updatePreview();
+          });
+          criteriaGridEl.appendChild(btn);
+        });
+        toggleAllBtn.textContent = selected.size === ORDER.length ? 'Kosongkan' : 'Pilih semua';
+      }
+
+      function updatePreview() {
+        const { ok, invalid } = parseInputWords();
+        const selected = new Set(cfg.criteria);
+        const total = ok.reduce((sum, w) => sum + generateCandidates(w, selected).length, 0);
+        previewCountEl.textContent = total.toLocaleString('id-ID');
+        previewEtaEl.textContent = formatDuration((total * 10) / readyWorkerCount());
+
+        const msgs = [];
+        if (ok.length) msgs.push(`<span class="inline-flex items-center gap-1 text-ok font-medium"><span class="h-1.5 w-1.5 rounded-full bg-ok"></span>${ok.length} kata valid</span>`);
+        if (invalid.length) msgs.push(`<span class="text-danger">${invalid.length} ditolak (${escapeHtml(invalid.slice(0, 3).join(', '))})</span>`);
+        if (!selected.size) msgs.push('<span class="text-warn">Pilih minimal 1 variasi</span>');
+        inputFeedbackEl.innerHTML = msgs.join(' ');
+        startBtn.disabled = !ok.length || !selected.size || total === 0;
+      }
+
+      function updateConnUI() {
+        if (isLive) {
+          connDotEl.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-ok';
+          connPingEl.classList.remove('hidden');
+          const ready = liveWorkers.filter((w) => w.status === 'siap').length;
+          connLabelEl.textContent = `Live · ${ready} worker`;
+          offlineBannerEl.classList.add('hidden');
+        } else {
+          connDotEl.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-warn';
+          connPingEl.classList.add('hidden');
+          connLabelEl.textContent = 'Mode Coba-Coba';
+          offlineBannerEl.classList.remove('hidden');
+        }
+      }
+
+      function progressRingSvg(pct, active) {
+        const r = 17;
+        const c = 2 * Math.PI * r;
+        const off = c - (pct / 100) * c;
+        return `
+          <svg width="44" height="44" viewBox="0 0 44 44" class="shrink-0 -rotate-90" aria-hidden="true">
+            <circle cx="22" cy="22" r="${r}" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="3.5" />
+            <circle cx="22" cy="22" r="${r}" fill="none" stroke="${active ? '#38BDF8' : '#64748B'}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" style="transition:stroke-dashoffset 320ms ease" />
+            <text x="22" y="22" text-anchor="middle" dominant-baseline="central" transform="rotate(90 22 22)" fill="#EDF2F7" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">${pct}%</text>
+          </svg>
+        `;
+      }
+
+      function renderQueue() {
+        const scans = isLive ? liveScans : demo.scans;
+        const active = scans.filter((s) => s.status === 'antri' || s.status === 'berjalan');
+        queueBadgeEl.textContent = `${active.length} aktif`;
+
+        if (!active.length) {
+          queueListEl.innerHTML = `
+            <div class="px-6 py-10 text-center flex flex-col items-center gap-2.5">
+              <div class="h-10 w-10 rounded-xl bg-white/[0.04] border border-line flex items-center justify-center text-muted">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9" /><path d="M12 8v4l2.5 2.5" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-ink">Antrean masih kosong</p>
+              <p class="text-xs text-muted max-w-sm">Ketik kata dasar di panel kiri lalu tekan <strong class="text-ink">Mulai Scan Sekarang</strong> untuk mulai mencari.</p>
+            </div>
+          `;
+          return;
+        }
+
+        queueListEl.innerHTML = active.map((s) => {
+          const pct = s.total ? Math.round((s.checked / s.total) * 100) : 100;
+          const isRunning = s.status === 'berjalan';
+          return `
+            <div class="px-5 py-4 space-y-3 hover:bg-white/[0.015] transition-colors">
+              <div class="flex items-center justify-between gap-3 flex-wrap">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  ${progressRingSvg(pct, isRunning)}
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="font-mono font-semibold text-sm sm:text-base text-ink">${escapeHtml(s.kata)}</span>
+                      <span class="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                        isRunning
+                          ? 'bg-accent/12 border-accent/40 text-accent'
+                          : 'bg-white/[0.04] border-line text-muted'
+                      }">
+                        ${isRunning ? '<span class="h-1.5 w-1.5 rounded-full bg-accent animate-pulse"></span>Sedang dicek' : 'Menunggu'}
+                      </span>
+                    </div>
+                    <p class="text-xs text-muted mt-1 tabular">
+                      Dicek <span class="text-ink font-mono">${s.checked}/${s.total}</span>
+                      <span class="mx-1.5 text-line">•</span>
+                      Ketemu tersedia: <span class="text-ok font-mono font-semibold">${s.found}</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button data-action="skip" data-id="${s.id}" class="btn-ghost min-h-[36px] px-3 rounded-lg text-xs font-medium">
+                    Lewati
+                  </button>
+                  <button data-action="cancel" data-id="${s.id}" class="btn-ghost min-h-[36px] px-3 rounded-lg text-xs font-medium text-muted hover:text-danger hover:border-danger/50">
+                    Batal
+                  </button>
+                </div>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-abyss overflow-hidden border border-white/[0.04]">
+                <div class="relative overflow-hidden h-full rounded-full ${isRunning ? 'bg-gradient-to-r from-sky-500 to-cyan-400 progress-active' : 'bg-slate-600'} transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        queueListEl.querySelectorAll('button[data-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.id);
+            if (btn.dataset.action === 'skip') handleSkip(id);
+            else handleCancel(id);
+          });
+        });
+      }
+
+      function renderResults() {
+        const list = isLive ? liveResults : demo.results;
+        const sf = filterStatusEl.value;
+        const cf = filterCatEl.value;
+        const availCount = list.filter((r) => r.status === 'tersedia').length;
+        availBadgeEl.textContent = `${availCount} tersedia`;
+        exportCsvBtn.disabled = list.length === 0;
+
+        const filtered = list.filter((r) => {
+          if (sf !== 'all' && r.status !== sf) return false;
+          if (cf !== 'all' && r.kategori !== cf) return false;
+          return true;
+        });
+
+        if (!filtered.length) {
+          resultsBodyEl.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-12 px-5 text-center">
+                <p class="text-sm font-medium text-ink">Belum ada hasil yang cocok</p>
+                <p class="text-xs text-muted mt-1">Username yang lolos filter akan langsung muncul otomatis di sini.</p>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        resultsBodyEl.innerHTML = filtered.slice(0, 200).map((r) => {
+          const isAvail = r.status === 'tersedia';
+          const badge = isAvail
+            ? 'bg-ok/12 text-ok border-ok/35'
+            : String(r.status).includes('dipakai')
+              ? 'bg-white/[0.04] text-muted border-line'
+              : 'bg-danger/10 text-danger border-danger/35';
+          return `
+            <tr class="row-enter hover:bg-white/[0.025] transition-colors">
+              <td class="py-3 px-5 font-mono text-xs sm:text-sm font-medium ${isAvail ? 'text-ink' : 'text-ink/80'}">
+                <span class="${isAvail ? 'text-ok' : 'text-muted/70'}">@</span>${escapeHtml(r.username)}
+              </td>
+              <td class="py-3 px-4 text-xs text-muted">
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.03] border border-line">${escapeHtml(LABEL[r.kategori] || r.kategori)}</span>
+              </td>
+              <td class="py-3 px-4 font-mono text-xs text-muted">${escapeHtml(r.kata || '-')}</td>
+              <td class="py-3 px-4">
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${badge}">
+                  ${isAvail ? '<span class="h-1.5 w-1.5 rounded-full bg-ok"></span>' : ''}${escapeHtml(r.status)}
+                </span>
+              </td>
+              <td class="py-3 px-5 text-right">
+                <button data-copy="@${escapeHtml(r.username)}" class="btn-ghost min-h-[32px] px-3 rounded-lg text-[11px] font-medium">
+                  Salin
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        resultsBodyEl.querySelectorAll('button[data-copy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            navigator.clipboard?.writeText(btn.dataset.copy).then(() => showToast(`${btn.dataset.copy} disalin!`));
+          });
+        });
+      }
+
+      function renderWorkers() {
+        const list = currentWorkers();
+        if (!list.length) {
+          workersGridEl.innerHTML = `
+            <div class="surface-card rounded-2xl p-8 text-center col-span-full space-y-2">
+              <p class="font-display text-base font-semibold text-ink">Belum ada akun worker</p>
+              <p class="text-xs text-muted">Klik tombol <strong class="text-ink">+ Tambah Worker</strong> di kanan atas untuk menghubungkan akun Telegram cadangan.</p>
+            </div>
+          `;
+          return;
+        }
+        workersGridEl.innerHTML = list.map((w) => {
+          const fw = (w.flood_wait_seconds || 0) > 0;
+          const canDelete = isLive && w.source !== 'env';
+          const initial = (String(w.nama || 'W').trim()[0] || 'W').toUpperCase();
+          return `
+            <div class="surface-card worker-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="relative h-11 w-11 rounded-xl flex items-center justify-center font-display font-bold text-base shrink-0 ${
+                    fw
+                      ? 'bg-amber-500/15 text-warn border border-amber-400/35'
+                      : 'bg-gradient-to-br from-sky-500/20 to-emerald-500/15 text-ink border border-sky-400/30'
+                  }">
+                    ${escapeHtml(initial)}
+                    <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-panel ${fw ? 'bg-warn' : 'bg-ok'}"></span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-display text-sm font-bold text-ink truncate">${escapeHtml(w.nama)}</div>
+                    <div class="text-xs text-muted mt-0.5 flex items-center gap-1.5 flex-wrap">
+                      <span>${w.scope === 'public' ? 'Publik' : 'Khusus pemilik'}</span>
+                      ${w.source === 'env' ? '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.05] border border-line">env</span>' : ''}
+                    </div>
+                  </div>
+                </div>
+                <span class="text-[11px] font-mono font-medium px-2.5 py-1 rounded-full border shrink-0 ${
+                  fw ? 'bg-warn/12 border-warn/40 text-warn' : 'bg-ok/12 border-ok/35 text-ok'
+                }">${fw ? `Jeda ${w.flood_wait_seconds}d` : 'Siap'}</span>
+              </div>
+
+              <div class="pt-3 border-t border-line flex items-center justify-between gap-2 text-[11px] text-muted">
+                <span class="font-mono">${fw ? 'Sedang istirahat (FloodWait)' : 'Terhubung & siap scan'}</span>
+                ${canDelete ? `
+                  <button data-delete-worker="${w.id}" data-worker-name="${escapeHtml(w.nama)}" class="btn-ghost min-h-[34px] px-3 rounded-lg text-xs font-medium text-muted hover:text-danger hover:border-danger/50">
+                    Hapus
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        workersGridEl.querySelectorAll('button[data-delete-worker]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.deleteWorker;
+            const nama = btn.dataset.workerName;
+            if (!confirm(`Hapus worker "${nama}" dari server?`)) return;
+            try {
+              const res = await apiFetch(`/api/workers/${id}`, { method: 'DELETE' });
+              const data = await res.json();
+              showToast(data.message || 'Worker dihapus.');
+              syncLive();
+            } catch (e) {
+              showToast(`Gagal menghapus: ${e.message}`);
+            }
+          });
+        });
+      }
+
+      function renderHistory() {
+        const scans = isLive ? liveScans : demo.scans;
+        historyCountBadgeEl.textContent = `${scans.length} catatan`;
+        if (!scans.length) {
+          historyBodyEl.innerHTML = `
+            <tr>
+              <td colspan="5" class="py-12 px-5 text-center">
+                <p class="text-sm font-medium text-ink">Belum ada riwayat scan</p>
+                <p class="text-xs text-muted mt-1">Kata yang selesai atau sedang diproses akan tercatat di sini.</p>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+        const rows = isLive ? scans : [...scans].reverse();
+        historyBodyEl.innerHTML = rows.map((s) => {
+          const pct = s.total ? Math.round((s.checked / s.total) * 100) : 100;
+          const badge = s.status === 'selesai'
+            ? 'bg-ok/12 text-ok border-ok/30'
+            : (s.status === 'dibatalkan' || s.status === 'terhenti')
+              ? 'bg-danger/10 text-danger border-danger/30'
+              : 'bg-accent/12 text-accent border-accent/35';
+          return `
+            <tr class="hover:bg-white/[0.02] transition-colors">
+              <td class="py-3.5 px-5 font-mono text-sm font-medium text-ink">${escapeHtml(s.kata)}</td>
+              <td class="py-3.5 px-4">
+                <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${badge}">${escapeHtml(s.status)}</span>
+              </td>
+              <td class="py-3.5 px-4">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-20 h-1.5 rounded-full bg-abyss overflow-hidden hidden sm:block">
+                    <div class="h-full bg-accent rounded-full" style="width:${pct}%"></div>
+                  </div>
+                  <span class="font-mono text-xs tabular text-muted">${s.checked}/${s.total}</span>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 font-mono text-xs tabular font-semibold text-ok">${s.found}</td>
+              <td class="py-3.5 px-5 text-xs text-muted tabular text-right">${formatTime(s.waktu)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderAll() {
+        updateConnUI();
+        updateKPIs();
+        updatePreview();
+        renderQueue();
+        renderResults();
+        renderWorkers();
+        renderHistory();
+      }
+
+      async function syncLive() {
+        try {
+          await apiFetch('/api/health');
+          const [wRes, sRes, rRes] = await Promise.all([
+            apiFetch('/api/workers'),
+            apiFetch('/api/scans?limit=50'),
+            apiFetch('/api/results?status=all&limit=300'),
+          ]);
+          liveWorkers = await wRes.json();
+          liveScans = await sRes.json();
+          liveResults = await rRes.json();
+          isLive = true;
+        } catch {
+          isLive = false;
+        }
+        renderAll();
+      }
+
+      async function handleSkip(id) {
+        if (isLive) {
+          try {
+            await apiFetch(`/api/scans/${id}/skip`, { method: 'POST' });
+            showToast('Target dipindah ke belakang antrean.');
+            syncLive();
+          } catch (e) { showToast(`Gagal: ${e.message}`); }
+          return;
+        }
+        const idx = demo.scans.findIndex((s) => s.id === id);
+        if (idx === -1) return;
+        const [item] = demo.scans.splice(idx, 1);
+        item.status = 'antri';
+        demo.scans.push(item);
+        saveDemo();
+        renderQueue();
+        showToast('Target dipindah ke belakang antrean.');
+      }
+
+      async function handleCancel(id) {
+        if (isLive) {
+          try {
+            await apiFetch(`/api/scans/${id}/cancel`, { method: 'POST' });
+            showToast('Scan dihentikan. Hasil sebelumnya tetap aman.');
+            syncLive();
+          } catch (e) { showToast(`Gagal: ${e.message}`); }
+          return;
+        }
+        const s = demo.scans.find((x) => x.id === id);
+        if (!s) return;
+        s.status = 'dibatalkan';
+        saveDemo();
+        updateKPIs();
+        renderQueue();
+        renderHistory();
+        showToast('Scan dihentikan.');
+      }
+
+      startBtn.addEventListener('click', async () => {
+        const { ok } = parseInputWords();
+        if (!ok.length || !cfg.criteria.length) return;
+        startBtn.disabled = true;
+
+        if (isLive) {
+          try {
+            const res = await apiFetch('/api/scans', {
+              method: 'POST',
+              body: JSON.stringify({ words: ok, criteria: cfg.criteria, mode: 1 }),
+            });
+            const data = await res.json();
+            showToast(`${data.created.length} kata masuk antrean server.`);
+            syncLive();
+          } catch (e) {
+            showToast(`Gagal mengirim ke server: ${e.message}`);
+          }
+          updatePreview();
+          return;
+        }
+
+        const selected = new Set(cfg.criteria);
+        ok.forEach((kata) => {
+          const queue = generateCandidates(kata, selected);
+          if (!queue.length) return;
+          demo.scans.push({ id: demo.nextId++, kata, status: 'antri', total: queue.length, checked: 0, found: 0, waktu: Date.now(), queue });
+        });
+        saveDemo();
+        renderAll();
+        showToast(`${ok.length} kata masuk simulasi lokal.`);
+      });
+
+      setInterval(() => {
+        if (isLive) return;
+        const active = demo.scans.find((s) => s.status === 'berjalan') || demo.scans.find((s) => s.status === 'antri');
+        if (!active) return;
+        active.status = 'berjalan';
+        const cand = active.queue?.shift();
+        if (!cand) { active.status = 'selesai'; saveDemo(); updateKPIs(); renderQueue(); renderHistory(); return; }
+        let h = 0;
+        for (let i = 0; i < cand.username.length; i++) h = (h * 31 + cand.username.charCodeAt(i)) >>> 0;
+        const st = h % 100 < 28 ? 'tersedia' : h % 100 < 88 ? 'dipakai user' : 'diblokir/invalid';
+        active.checked += 1;
+        if (st === 'tersedia') active.found += 1;
+        demo.results.unshift({ scan_id: active.id, kata: active.kata, kategori: cand.kategori, username: cand.username, status: st });
+        if (!active.queue.length) active.status = 'selesai';
+        saveDemo();
+        updateKPIs();
+        renderQueue();
+        renderResults();
+        renderHistory();
+      }, 950);
+
+      setInterval(() => { if (isLive) syncLive(); }, 4000);
+
+      baseWordsEl.addEventListener('input', updatePreview);
+      toggleAllBtn.addEventListener('click', () => {
+        cfg.criteria = cfg.criteria.length === ORDER.length ? [] : [...ORDER];
+        saveCfg();
+        renderCriteria();
+        updatePreview();
+      });
+      filterStatusEl.addEventListener('change', renderResults);
+      filterCatEl.addEventListener('change', renderResults);
+      document.getElementById('refresh-now-btn').addEventListener('click', () => syncLive());
+
+      exportCsvBtn.addEventListener('click', async () => {
+        if (isLive) {
+          try {
+            const res = await apiFetch(`/api/results/export?status=${encodeURIComponent(filterStatusEl.value)}`);
+            const blob = await res.blob();
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'telegram-username-results.csv';
+            a.click();
+            URL.revokeObjectURL(a.href);
+            return;
+          } catch {}
+        }
+        const list = isLive ? liveResults : demo.results;
+        const rows = [['username', 'kategori', 'kata_dasar', 'status']];
+        list.forEach((r) => rows.push([`@${r.username}`, LABEL[r.kategori] || r.kategori, r.kata || '', r.status]));
+        const csv = rows.map((r) => r.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'telegram-username-results.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      });
+
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((b) => {
+            const on = b.dataset.tab === target;
+            const extra = b.dataset.tab === 'workers' ? ' flex items-center gap-1.5' : '';
+            b.className = `tab-btn min-h-[38px] px-3 sm:px-4 rounded-lg text-xs sm:text-sm font-medium border transition-all${extra} ${
+              on ? 'bg-elevated text-ink shadow-sm border-white/10' : 'text-muted hover:text-ink border-transparent'
+            }`;
+          });
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+        });
+      });
+
+      // Settings modal
+      const openSettings = () => {
+        apiUrlInputEl.value = cfg.apiUrl || '';
+        apiKeyInputEl.value = cfg.apiKey || '';
+        settingsModalEl.classList.remove('hidden');
+      };
+      const closeSettings = () => settingsModalEl.classList.add('hidden');
+      document.getElementById('open-settings-btn').addEventListener('click', openSettings);
+      document.getElementById('banner-settings-btn').addEventListener('click', openSettings);
+      document.getElementById('close-settings-btn').addEventListener('click', closeSettings);
+      document.getElementById('cancel-settings-btn').addEventListener('click', closeSettings);
+      document.getElementById('save-settings-btn').addEventListener('click', async () => {
+        cfg.apiUrl = apiUrlInputEl.value.trim();
+        cfg.apiKey = apiKeyInputEl.value.trim();
+        saveCfg();
+        closeSettings();
+        await syncLive();
+        showToast(isLive ? 'Berhasil tersambung ke server!' : 'Server belum bisa dihubungi.');
+      });
+
+      // Add Worker modal step indicators
+      function setWorkerStepPill(step) {
+        const pills = [
+          document.getElementById('step-pill-1'),
+          document.getElementById('step-pill-2'),
+          document.getElementById('step-pill-3'),
+        ];
+        pills.forEach((el, idx) => {
+          const num = idx + 1;
+          if (num === step) {
+            el.className = 'px-2.5 py-1 rounded-full bg-accent/15 text-accent border border-accent/40';
+          } else if (num < step) {
+            el.className = 'px-2.5 py-1 rounded-full bg-ok/12 text-ok border border-ok/35';
+          } else {
+            el.className = 'px-2.5 py-1 rounded-full bg-white/[0.04] text-muted border border-line';
+          }
+        });
+      }
+
+      const showWorkerErr = (msg) => {
+        workerModalErrEl.textContent = msg;
+        workerModalErrEl.classList.toggle('hidden', !msg);
+      };
+      const resetWorkerModal = () => {
+        activeLoginId = null;
+        workerStepPhoneEl.classList.remove('hidden');
+        workerStepCodeEl.classList.add('hidden');
+        workerStep2faEl.classList.add('hidden');
+        setWorkerStepPill(1);
+        workerSubtitleEl.textContent = 'Pakai akun Telegram cadangan, bukan akun pribadi utama.';
+        document.getElementById('worker-code-input').value = '';
+        document.getElementById('worker-2fa-input').value = '';
+        showWorkerErr('');
+      };
+      document.getElementById('open-add-worker-btn').addEventListener('click', () => {
+        if (!isLive) {
+          showToast('Sambungkan ke server dulu sebelum menambah akun worker.');
+          openSettings();
+          return;
+        }
+        resetWorkerModal();
+        addWorkerModalEl.classList.remove('hidden');
+      });
+      document.getElementById('close-worker-modal-btn').addEventListener('click', () => {
+        addWorkerModalEl.classList.add('hidden');
+        resetWorkerModal();
+      });
+
+      document.getElementById('worker-send-code-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const phone = document.getElementById('worker-phone-input').value.trim();
+        const scope = document.getElementById('worker-scope-input').value;
+        showWorkerErr('');
+        btn.disabled = true;
+        try {
+          const res = await apiFetch('/api/workers/login/send-code', {
+            method: 'POST',
+            body: JSON.stringify({ phone, scope }),
+          });
+          const data = await res.json();
+          activeLoginId = data.login_id;
+          workerStepPhoneEl.classList.add('hidden');
+          workerStepCodeEl.classList.remove('hidden');
+          setWorkerStepPill(2);
+          workerSubtitleEl.textContent = 'Cek kode OTP yang masuk di aplikasi Telegram akun itu.';
+        } catch (err) {
+          showWorkerErr(err.message);
+        }
+        btn.disabled = false;
+      });
+
+      document.getElementById('worker-verify-code-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const code = document.getElementById('worker-code-input').value.trim();
+        showWorkerErr('');
+        btn.disabled = true;
+        try {
+          const res = await apiFetch('/api/workers/login/verify-code', {
+            method: 'POST',
+            body: JSON.stringify({ login_id: activeLoginId, code }),
+          });
+          const data = await res.json();
+          if (data.status === 'need_2fa') {
+            workerStepCodeEl.classList.add('hidden');
+            workerStep2faEl.classList.remove('hidden');
+            setWorkerStepPill(3);
+            workerSubtitleEl.textContent = 'Akun ini pakai verifikasi dua langkah. Masukkan password-nya.';
+          } else {
+            addWorkerModalEl.classList.add('hidden');
+            resetWorkerModal();
+            showToast(`Worker '${data.worker.nama}' aktif!`);
+            syncLive();
+          }
+        } catch (err) {
+          showWorkerErr(err.message);
+        }
+        btn.disabled = false;
+      });
+
+      document.getElementById('worker-verify-2fa-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const password = document.getElementById('worker-2fa-input').value;
+        showWorkerErr('');
+        btn.disabled = true;
+        try {
+          const res = await apiFetch('/api/workers/login/verify-2fa', {
+            method: 'POST',
+            body: JSON.stringify({ login_id: activeLoginId, password }),
+          });
+          const data = await res.json();
+          addWorkerModalEl.classList.add('hidden');
+          resetWorkerModal();
+          showToast(`Worker '${data.worker.nama}' aktif!`);
+          syncLive();
+        } catch (err) {
+          showWorkerErr(err.message);
+        }
+        btn.disabled = false;
+      });
+
+      // Init
+      renderCriteria();
+      renderAll();
+      syncLive();
+    })();
+  </script>
+</body>
+</html>
