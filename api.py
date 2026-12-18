@@ -1,7 +1,6 @@
 """
 FastAPI backend untuk Telegram Username Scanner (tanpa VPS tradisional).
-Bisa dijalankan di container Python always-on (Pterodactyl, Railway, Koyeb, Fly.io)
-sementara frontend web di-host gratis di Cloudflare Pages / Vercel.
+Mendukung tambah / hapus akun worker langsung dari halaman web.
 
 Menjalankan secara lokal:
     uvicorn api:app --host 0.0.0.0 --port 8000
@@ -9,15 +8,16 @@ Menjalankan secara lokal:
 
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import os
 import re
 import sqlite3
 import time
+import uuid
 from contextlib import asynccontextmanager
 from io import StringIO
-import csv
 from typing import Optional
 
 from dotenv import load_dotenv
@@ -26,6 +26,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from telethon import TelegramClient
+from telethon.errors import (
+    PasswordHashInvalidError,
+    PhoneCodeExpiredError,
+    PhoneCodeInvalidError,
+    SessionPasswordNeededError,
+)
 from telethon.sessions import StringSession
 
 import db
@@ -55,9 +61,11 @@ ALLOWED_ORIGINS = [
     o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()
 ]
 WEB_USER_ID = int(os.getenv("OWNER_ID", "0") or 0)
+LOGIN_TTL_SECONDS = 600  # 10 menit
 
-# Simpan pool aktif di level modul
+# Simpan pool aktif & sesi login sementara di level modul
 pool: Optional[Pool] = None
+pending_logins: dict[str, dict] = {}
 
 
 def enable_sqlite_wal() -> None:
@@ -96,15 +104,21 @@ async def on_info(teks: str) -> None:
     log.warning("INFO WORKER: %s", teks)
 
 
-# ---------- Loader Worker (StringSession + fallback .session DB) ----------
+# ---------- Helper Pembersihan Sesi Login Sementara ----------
+async def _cleanup_expired_logins() -> None:
+    now = time.time()
+    expired = [k for k, v in pending_logins.items() if v["expires_at"] < now]
+    for k in expired:
+        entry = pending_logins.pop(k, None)
+        if entry and entry.get("client"):
+            try:
+                await entry["client"].disconnect()
+            except Exception:
+                pass
+
+
+# ---------- Loader Worker (StringSession env + DB + fallback file .session) ----------
 def _parse_env_workers() -> list[dict]:
-    """
-    Format WORKER_STRING_SESSIONS di .env / panel hosting:
-    JSON list:
-      [{"nama":"Alpha","scope":"public","session":"1BVtsOHQ..."}]
-    Atau jika hanya 1 worker:
-      WORKER_STRING_SESSION=1BVtsOHQ...
-    """
     workers: list[dict] = []
     raw_json = os.getenv("WORKER_STRING_SESSIONS", "").strip()
     if raw_json:
@@ -117,7 +131,7 @@ def _parse_env_workers() -> list[dict]:
                         continue
                     workers.append(
                         {
-                            "id": 1000 + idx,
+                            "id": 10000 + idx,
                             "nama": item.get("nama") or f"Worker-{idx}",
                             "scope": item.get("scope", "public"),
                             "session": sess,
@@ -130,7 +144,7 @@ def _parse_env_workers() -> list[dict]:
     if single and not workers:
         workers.append(
             {
-                "id": 1001,
+                "id": 10001,
                 "nama": os.getenv("WORKER_NAME", "Worker-1"),
                 "scope": os.getenv("WORKER_SCOPE", "public"),
                 "session": single,
@@ -142,7 +156,7 @@ def _parse_env_workers() -> list[dict]:
 async def _load_workers(target_pool: Pool) -> None:
     loaded = 0
 
-    # 1. Prioritas utama: StringSession dari env (aman di container tanpa disk persisten)
+    # 1. Worker dari environment variable
     for w in _parse_env_workers():
         akun = Akun(w["id"], w["nama"], f"env:{w['id']}", w["scope"])
         client = TelegramClient(StringSession(w["session"]), API_ID, API_HASH)
@@ -155,23 +169,38 @@ async def _load_workers(target_pool: Pool) -> None:
             await akun.mulai(client=client)
             await target_pool.tambah(akun)
             loaded += 1
-            log.info("Worker '%s' (%s) aktif via StringSession.", w["nama"], w["scope"])
+            log.info("Worker '%s' (%s) aktif via env StringSession.", w["nama"], w["scope"])
         except Exception as exc:
             try:
                 await client.disconnect()
             except Exception:
                 pass
-            log.error("Gagal memuat StringSession worker '%s': %s", w["nama"], exc)
+            log.error("Gagal memuat env worker '%s': %s", w["nama"], exc)
 
-    # 2. Fallback: akun berbasis file .session yang sudah terdaftar di db.py
+    # 2. Worker dari DB (StringSession hasil login web atau file .session lama)
     for r in db.daftar_akun():
+        session_str = ""
+        try:
+            session_str = r["session_str"] or ""
+        except Exception:
+            session_str = ""
+
         akun = Akun(r["id"], r["nama"], r["path"], r["scope"])
         akun.blocked_until = r["blocked_until"] or 0.0
         try:
-            await akun.mulai()
+            if session_str:
+                client = TelegramClient(StringSession(session_str), API_ID, API_HASH)
+                await client.connect()
+                if not await client.is_user_authorized():
+                    await client.disconnect()
+                    log.error("Sesi DB worker '%s' tidak valid.", r["nama"])
+                    continue
+                await akun.mulai(client=client)
+            else:
+                await akun.mulai()
             await target_pool.tambah(akun)
             loaded += 1
-            log.info("Worker '%s' (%s) aktif via file sesi.", r["nama"], r["scope"])
+            log.info("Worker '%s' (%s) aktif.", r["nama"], r["scope"])
         except Exception as exc:
             try:
                 await akun.putus()
@@ -180,8 +209,50 @@ async def _load_workers(target_pool: Pool) -> None:
             log.error("Gagal memuat worker '%s': %s", r["nama"], exc)
 
     if loaded == 0:
-        log.warning(
-            "Belum ada worker aktif. Isi WORKER_STRING_SESSIONS atau tambahkan file sesi dulu."
+        log.warning("Belum ada worker aktif. Tambahkan lewat tab Worker di web atau env.")
+
+
+async def _finalize_web_login(login_id: str) -> dict:
+    entry = pending_logins.pop(login_id, None)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Sesi login sudah habis. Silakan ulangi.")
+
+    client: TelegramClient = entry["client"]
+    scope: str = entry["scope"]
+    akun_id = None
+    try:
+        me = await client.get_me()
+        if me is None:
+            raise RuntimeError("Telegram tidak mengembalikan profil akun.")
+        nama = me.first_name or "worker"
+        if me.username:
+            nama += f" (@{me.username})"
+
+        session_str = client.session.save()
+        akun_id = db.tambah_akun(nama, "db:string_session", scope, session_str=session_str)
+
+        akun = Akun(akun_id, nama, "db:string_session", scope)
+        await akun.mulai(client=client)
+        await pool.tambah(akun)
+        return {
+            "id": akun.id,
+            "nama": akun.nama,
+            "scope": akun.scope,
+            "source": "web",
+            "status": "siap",
+            "flood_wait_seconds": 0,
+        }
+    except Exception as exc:
+        if akun_id is not None:
+            db.hapus_akun(akun_id)
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+        log.error("Gagal menyiapkan worker baru setelah login (%s).", type(exc).__name__)
+        raise HTTPException(
+            status_code=500,
+            detail="Login berhasil, tetapi worker gagal disiapkan. Coba ulangi.",
         )
 
 
@@ -189,6 +260,10 @@ async def _load_workers(target_pool: Pool) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global pool
+    if not WEB_API_KEY:
+        log.warning(
+            "PERINGATAN: WEB_API_KEY belum diisi. Sangat disarankan mengisi WEB_API_KEY sebelum mempublikasikan server."
+        )
     db.init()
     enable_sqlite_wal()
     db.tandai_terhenti()
@@ -201,6 +276,13 @@ async def lifespan(app: FastAPI):
     await _load_workers(pool)
     yield
 
+    for entry in list(pending_logins.values()):
+        try:
+            await entry["client"].disconnect()
+        except Exception:
+            pass
+    pending_logins.clear()
+
     if pool is not None:
         for akun_id in list(pool.akun):
             await pool.lepas(akun_id)
@@ -208,7 +290,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Telegram Username Scanner API",
-    version="1.0.0",
+    version="1.1.0",
     lifespan=lifespan,
 )
 
@@ -223,11 +305,26 @@ app.add_middleware(
 
 # ---------- Schema Request ----------
 class CreateScanRequest(BaseModel):
-    words: list[str] = Field(..., min_length=1, description="Daftar kata dasar (a-z, 5-32 huruf)")
+    words: list[str] = Field(..., min_length=1)
     criteria: list[str] = Field(
         default_factory=lambda: ["on_point", "semi_on_point", "canon", "scanon"]
     )
     mode: int = Field(default=1, ge=1, le=2)
+
+
+class WorkerSendCodeRequest(BaseModel):
+    phone: str = Field(..., min_length=8, max_length=20)
+    scope: str = Field(default="public", pattern="^(public|private)$")
+
+
+class WorkerVerifyCodeRequest(BaseModel):
+    login_id: str
+    code: str = Field(..., min_length=3, max_length=12)
+
+
+class WorkerVerify2FARequest(BaseModel):
+    login_id: str
+    password: str = Field(..., min_length=1)
 
 
 # ---------- Helper ----------
@@ -283,11 +380,13 @@ async def list_workers():
     out = []
     for a in pool.akun.values():
         rem = max(0, int(a.blocked_until - now))
+        is_env = str(a.path).startswith("env:")
         out.append(
             {
                 "id": a.id,
                 "nama": a.nama,
                 "scope": a.scope,
+                "source": "env" if is_env else "web",
                 "active": True,
                 "flood_wait_seconds": rem,
                 "status": "floodwait" if rem > 0 else "siap",
@@ -296,6 +395,115 @@ async def list_workers():
     return out
 
 
+# ----- Kelola Worker langsung dari Web -----
+@app.post("/api/workers/login/send-code", dependencies=[Depends(verify_api_key)])
+async def worker_send_code(payload: WorkerSendCodeRequest):
+    await _cleanup_expired_logins()
+    nomor = payload.phone.replace(" ", "").strip()
+    if not re.fullmatch(r"\+[1-9]\d{7,14}", nomor):
+        raise HTTPException(
+            status_code=400,
+            detail="Format nomor salah. Gunakan format internasional seperti +628123456789.",
+        )
+
+    client = TelegramClient(StringSession(), API_ID, API_HASH)
+    try:
+        await client.connect()
+        await client.send_code_request(nomor)
+    except Exception as exc:
+        try:
+            await client.disconnect()
+        except Exception:
+            pass
+        log.error("Gagal mengirim OTP worker (%s).", type(exc).__name__)
+        raise HTTPException(
+            status_code=400,
+            detail="Gagal mengirim kode OTP. Periksa nomor telepon dan API_ID/API_HASH.",
+        )
+
+    login_id = uuid.uuid4().hex
+    pending_logins[login_id] = {
+        "client": client,
+        "phone": nomor,
+        "scope": payload.scope,
+        "expires_at": time.time() + LOGIN_TTL_SECONDS,
+    }
+    return {
+        "login_id": login_id,
+        "message": "Kode OTP sudah dikirim ke aplikasi Telegram akun tersebut.",
+    }
+
+
+@app.post("/api/workers/login/verify-code", dependencies=[Depends(verify_api_key)])
+async def worker_verify_code(payload: WorkerVerifyCodeRequest):
+    await _cleanup_expired_logins()
+    entry = pending_logins.get(payload.login_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Sesi login sudah habis. Silakan ulangi.")
+
+    code = payload.code.replace(" ", "").strip()
+    try:
+        await entry["client"].sign_in(entry["phone"], code)
+    except SessionPasswordNeededError:
+        return {"status": "need_2fa", "message": "Akun memakai verifikasi dua langkah (2FA)."}
+    except PhoneCodeInvalidError:
+        raise HTTPException(status_code=400, detail="Kode OTP salah. Coba lagi.")
+    except PhoneCodeExpiredError:
+        pending_logins.pop(payload.login_id, None)
+        try:
+            await entry["client"].disconnect()
+        except Exception:
+            pass
+        raise HTTPException(status_code=400, detail="Kode OTP kedaluwarsa. Mulai ulang login.")
+    except Exception as exc:
+        log.warning("Verifikasi kode worker gagal (%s).", type(exc).__name__)
+        raise HTTPException(status_code=400, detail="Verifikasi kode gagal. Coba ulangi.")
+
+    worker = await _finalize_web_login(payload.login_id)
+    return {"status": "ok", "worker": worker}
+
+
+@app.post("/api/workers/login/verify-2fa", dependencies=[Depends(verify_api_key)])
+async def worker_verify_2fa(payload: WorkerVerify2FARequest):
+    await _cleanup_expired_logins()
+    entry = pending_logins.get(payload.login_id)
+    if not entry:
+        raise HTTPException(status_code=404, detail="Sesi login sudah habis. Silakan ulangi.")
+
+    try:
+        await entry["client"].sign_in(password=payload.password)
+    except PasswordHashInvalidError:
+        raise HTTPException(status_code=400, detail="Password 2FA salah. Coba lagi.")
+    except Exception as exc:
+        log.warning("Verifikasi 2FA worker gagal (%s).", type(exc).__name__)
+        raise HTTPException(status_code=400, detail="Verifikasi 2FA gagal. Coba ulangi.")
+
+    worker = await _finalize_web_login(payload.login_id)
+    return {"status": "ok", "worker": worker}
+
+
+@app.delete("/api/workers/{worker_id}", dependencies=[Depends(verify_api_key)])
+async def delete_worker(worker_id: int):
+    if pool is None:
+        raise HTTPException(status_code=503, detail="Pool belum siap.")
+    akun = pool.akun.get(worker_id)
+    if akun is None:
+        raise HTTPException(status_code=404, detail="Worker tidak ditemukan.")
+    if str(akun.path).startswith("env:"):
+        raise HTTPException(
+            status_code=400,
+            detail="Worker ini diatur dari pengaturan server (env). Hapus dari panel hosting.",
+        )
+
+    await pool.lepas(worker_id)
+    db.hapus_akun(worker_id)
+    return {
+        "ok": True,
+        "message": "Worker dihapus. Untuk memutus total, cabut juga sesinya di Telegram > Settings > Devices.",
+    }
+
+
+# ----- Scans & Results -----
 @app.get("/api/scans", dependencies=[Depends(verify_api_key)])
 async def list_scans(limit: int = Query(default=50, ge=1, le=200)):
     rows = db.daftar_scan(limit=limit)
@@ -321,14 +529,13 @@ async def create_scans(payload: CreateScanRequest):
     if pool is None or not pool.akun:
         raise HTTPException(
             status_code=503,
-            detail="Belum ada akun worker aktif. Pastikan WORKER_STRING_SESSIONS sudah diisi.",
+            detail="Belum ada akun worker aktif. Tambahkan akun lewat tab Worker.",
         )
 
     pilih = {k for k in payload.criteria if k in LABEL}
     if not pilih:
         raise HTTPException(status_code=400, detail="Pilih minimal satu kriteria valid.")
 
-    # Normalisasi & validasi kata dasar
     raw_words: list[str] = []
     for w in payload.words:
         raw_words.extend(k.lower() for k in re.split(r"[\s,]+", w) if k)
@@ -445,7 +652,6 @@ async def export_results_csv(status: str = Query(default="tersedia")):
     )
 
 
-# Opsional: sajikan frontend statis dari folder yang sama jika tersedia
 @app.get("/")
 async def serve_frontend():
     candidate = "telegram-scanner-web.html"

@@ -58,7 +58,8 @@ def init():
             nama TEXT,
             path TEXT,
             blocked_until REAL DEFAULT 0,
-            scope TEXT DEFAULT 'public'
+            scope TEXT DEFAULT 'public',
+            session_str TEXT DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS scan (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,6 +87,7 @@ def init():
     """)
     # Migrasi untuk database dari versi sebelumnya
     _tambah_kolom(c, "akun", "scope", "TEXT DEFAULT 'public'")
+    _tambah_kolom(c, "akun", "session_str", "TEXT DEFAULT ''")
     _tambah_kolom(c, "scan", "status", "TEXT DEFAULT 'selesai'")
     _tambah_kolom(c, "scan", "total", "INTEGER DEFAULT 0")
     c.commit()
@@ -157,8 +159,11 @@ def tambah_pemakaian(chat_id, n):
 
 # ----- akun worker -----
 
-def tambah_akun(nama, path, scope):
-    return _tulis("INSERT INTO akun (nama, path, scope) VALUES (?, ?, ?)", (nama, path, scope))
+def tambah_akun(nama, path, scope, session_str=""):
+    return _tulis(
+        "INSERT INTO akun (nama, path, scope, session_str) VALUES (?, ?, ?, ?)",
+        (nama, path, scope, session_str),
+    )
 
 
 def daftar_akun():
