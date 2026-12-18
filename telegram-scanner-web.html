@@ -99,7 +99,7 @@
     <div id="offline-banner" class="hidden rounded-lg bg-warn/10 border border-warn/30 px-4 py-3 text-xs text-ink flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div>
         <span class="font-semibold text-warn">Belum tersambung ke server.</span>
-        <span class="text-muted ml-1">Saat ini menampilkan mode coba-coba. Tekan tombol <strong class="text-ink">Pengaturan</strong> di kanan atas untuk memasukkan alamat server kamu.</span>
+        <span class="text-muted ml-1">Saat ini menampilkan mode coba-coba. Tekan tombol <strong class="text-ink">Atur Koneksi</strong> untuk memasukkan alamat server kamu.</span>
       </div>
       <button id="banner-settings-btn" type="button" class="btn-step min-h-[34px] px-3 rounded-md bg-elevated border border-line text-xs font-medium text-ink hover:border-accent shrink-0 self-start sm:self-auto">
         Atur Koneksi
@@ -108,7 +108,6 @@
 
     <!-- TAB 1: WORKSPACE -->
     <section id="tab-workspace" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <!-- Left: Scan Composer -->
       <div class="lg:col-span-5 xl:col-span-4 space-y-5">
         <div class="rounded-lg bg-surface border border-line p-5 space-y-4">
           <div>
@@ -163,9 +162,7 @@
         </div>
       </div>
 
-      <!-- Right: Live Queue + Results Explorer -->
       <div class="lg:col-span-7 xl:col-span-8 space-y-6">
-        <!-- Active Queue -->
         <div class="rounded-lg bg-surface border border-line overflow-hidden">
           <div class="px-5 py-3.5 border-b border-line flex items-center justify-between gap-3 flex-wrap">
             <div class="flex items-center gap-2.5">
@@ -183,7 +180,6 @@
           </div>
         </div>
 
-        <!-- Results Explorer -->
         <div class="rounded-lg bg-surface border border-line overflow-hidden">
           <div class="px-5 py-3.5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
@@ -233,9 +229,14 @@
 
     <!-- TAB 2: WORKERS -->
     <section id="tab-workers" class="tab-panel hidden space-y-5">
-      <div>
-        <h2 class="text-base font-semibold">Akun Worker</h2>
-        <p class="text-sm text-muted mt-1">Akun Telegram yang bertugas mengecek ketersediaan username satu per satu (jeda 10 detik per akun).</p>
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold">Akun Worker</h2>
+          <p class="text-sm text-muted mt-1">Tambah atau hapus akun Telegram pekerja langsung dari sini tanpa restart server.</p>
+        </div>
+        <button id="open-add-worker-btn" type="button" class="btn-step min-h-[44px] px-4 rounded-md bg-accent text-canvas text-xs font-semibold hover:bg-sky-300 self-start sm:self-auto">
+          + Tambah Worker
+        </button>
       </div>
       <div id="workers-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
     </section>
@@ -298,6 +299,61 @@
     </div>
   </div>
 
+  <!-- Add Worker Modal -->
+  <div id="add-worker-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-lg bg-surface border border-line p-5 space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-semibold">Tambah Akun Worker</h3>
+          <p id="worker-step-subtitle" class="text-xs text-muted mt-0.5">Gunakan akun Telegram cadangan, bukan akun pribadi utama.</p>
+        </div>
+        <button id="close-worker-modal-btn" type="button" class="text-muted hover:text-ink text-lg leading-none px-1" aria-label="Tutup">&times;</button>
+      </div>
+
+      <!-- Step 1: Phone & Scope -->
+      <div id="worker-step-phone" class="space-y-3">
+        <div>
+          <label for="worker-scope-input" class="block text-xs font-medium text-ink mb-1">Dipakai untuk siapa?</label>
+          <select id="worker-scope-input" class="w-full min-h-[40px] rounded-md bg-canvas border border-line px-3 text-xs text-ink focus:outline-none focus:border-accent">
+            <option value="public">Publik (semua user)</option>
+            <option value="private">Private (khusus pemilik)</option>
+          </select>
+        </div>
+        <div>
+          <label for="worker-phone-input" class="block text-xs font-medium text-ink mb-1">Nomor Telepon Telegram</label>
+          <input id="worker-phone-input" type="tel" placeholder="+628123456789" class="w-full min-h-[40px] rounded-md bg-canvas border border-line px-3 text-xs font-mono text-ink focus:outline-none focus:border-accent" />
+        </div>
+        <button id="worker-send-code-btn" type="button" class="btn-step w-full min-h-[42px] rounded-md bg-accent text-canvas text-xs font-semibold hover:bg-sky-300">
+          Kirim Kode OTP
+        </button>
+      </div>
+
+      <!-- Step 2: OTP -->
+      <div id="worker-step-code" class="hidden space-y-3">
+        <div>
+          <label for="worker-code-input" class="block text-xs font-medium text-ink mb-1">Kode OTP dari Aplikasi Telegram</label>
+          <input id="worker-code-input" type="text" inputmode="numeric" placeholder="contoh: 12345" class="w-full min-h-[40px] rounded-md bg-canvas border border-line px-3 text-xs font-mono text-ink focus:outline-none focus:border-accent" />
+        </div>
+        <button id="worker-verify-code-btn" type="button" class="btn-step w-full min-h-[42px] rounded-md bg-accent text-canvas text-xs font-semibold hover:bg-sky-300">
+          Verifikasi Kode
+        </button>
+      </div>
+
+      <!-- Step 3: 2FA -->
+      <div id="worker-step-2fa" class="hidden space-y-3">
+        <div>
+          <label for="worker-2fa-input" class="block text-xs font-medium text-ink mb-1">Password 2FA Akun Telegram</label>
+          <input id="worker-2fa-input" type="password" placeholder="Masukkan password verifikasi dua langkah" class="w-full min-h-[40px] rounded-md bg-canvas border border-line px-3 text-xs font-mono text-ink focus:outline-none focus:border-accent" />
+        </div>
+        <button id="worker-verify-2fa-btn" type="button" class="btn-step w-full min-h-[42px] rounded-md bg-accent text-canvas text-xs font-semibold hover:bg-sky-300">
+          Selesai &amp; Aktifkan Worker
+        </button>
+      </div>
+
+      <p id="worker-modal-error" class="hidden text-xs text-danger"></p>
+    </div>
+  </div>
+
   <div id="toast" class="fixed bottom-4 right-4 z-50 hidden rounded-md bg-elevated border border-line px-4 py-2.5 text-xs font-medium text-ink shadow-lg" role="status" aria-live="polite"></div>
 
   <script>
@@ -349,13 +405,13 @@
         return out;
       }
 
-      // Config koneksi server
       let cfg = loadJson(CFG_KEY, { apiUrl: '', apiKey: '', criteria: ['on_point', 'semi_on_point', 'canon', 'scanon'] });
       let demo = loadJson(DEMO_KEY, { nextId: 1, scans: [], results: [] });
       let isLive = false;
       let liveWorkers = [];
       let liveScans = [];
       let liveResults = [];
+      let activeLoginId = null;
 
       function loadJson(key, fallback) {
         try {
@@ -383,8 +439,15 @@
         if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
         const res = await fetch(`${base}${path}`, { ...options, headers });
         if (!res.ok) {
-          const errText = await res.text().catch(() => '');
-          throw new Error(errText || `HTTP ${res.status}`);
+          let msg = `HTTP ${res.status}`;
+          try {
+            const j = await res.json();
+            if (j?.detail) msg = j.detail;
+          } catch {
+            const t = await res.text().catch(() => '');
+            if (t) msg = t;
+          }
+          throw new Error(msg);
         }
         return res;
       }
@@ -412,6 +475,12 @@
       const settingsModalEl = document.getElementById('settings-modal');
       const apiUrlInputEl = document.getElementById('api-url-input');
       const apiKeyInputEl = document.getElementById('api-key-input');
+      const addWorkerModalEl = document.getElementById('add-worker-modal');
+      const workerStepPhoneEl = document.getElementById('worker-step-phone');
+      const workerStepCodeEl = document.getElementById('worker-step-code');
+      const workerStep2faEl = document.getElementById('worker-step-2fa');
+      const workerModalErrEl = document.getElementById('worker-modal-error');
+      const workerSubtitleEl = document.getElementById('worker-step-subtitle');
       const toastEl = document.getElementById('toast');
 
       ORDER.forEach((k) => {
@@ -426,7 +495,7 @@
         toastEl.textContent = msg;
         toastEl.classList.remove('hidden');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2600);
+        toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2800);
       }
 
       function formatDuration(sec) {
@@ -608,29 +677,53 @@
 
       function renderWorkers() {
         const list = isLive ? liveWorkers : [
-          { id: 1, nama: 'Contoh Worker 1', scope: 'public', status: 'siap', flood_wait_seconds: 0 },
-          { id: 2, nama: 'Contoh Worker 2', scope: 'public', status: 'siap', flood_wait_seconds: 0 },
+          { id: 1, nama: 'Contoh Worker 1', scope: 'public', source: 'demo', status: 'siap', flood_wait_seconds: 0 },
+          { id: 2, nama: 'Contoh Worker 2', scope: 'public', source: 'demo', status: 'siap', flood_wait_seconds: 0 },
         ];
         if (!list.length) {
-          workersGridEl.innerHTML = `<div class="rounded-lg bg-surface border border-line p-5 text-sm text-muted col-span-full">Belum ada akun worker aktif di server.</div>`;
+          workersGridEl.innerHTML = `<div class="rounded-lg bg-surface border border-line p-5 text-sm text-muted col-span-full">Belum ada akun worker aktif. Klik tombol <strong class="text-ink">+ Tambah Worker</strong> di atas.</div>`;
           return;
         }
         workersGridEl.innerHTML = list.map((w) => {
           const fw = (w.flood_wait_seconds || 0) > 0;
+          const canDelete = isLive && w.source !== 'env';
           return `
-            <div class="rounded-lg bg-surface border border-line p-4 space-y-2">
+            <div class="rounded-lg bg-surface border border-line p-4 space-y-3">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="text-sm font-semibold truncate">${w.nama}</div>
-                  <div class="text-xs text-muted mt-0.5">${w.scope === 'public' ? 'Untuk semua user' : 'Khusus pemilik'}</div>
+                  <div class="text-xs text-muted mt-0.5">${w.scope === 'public' ? 'Untuk semua user' : 'Khusus pemilik'}${w.source === 'env' ? ' · dari env server' : ''}</div>
                 </div>
                 <span class="text-[11px] font-medium px-2 py-0.5 rounded border shrink-0 ${
                   fw ? 'bg-warn/10 border-warn/40 text-warn' : 'bg-ok/10 border-ok/30 text-ok'
                 }">${fw ? `Istirahat ${w.flood_wait_seconds}d` : 'Siap'}</span>
               </div>
+              ${canDelete ? `
+                <div class="pt-2 border-t border-line flex justify-end">
+                  <button data-delete-worker="${w.id}" data-worker-name="${w.nama}" class="btn-step min-h-[34px] px-3 rounded-md bg-canvas border border-line text-xs text-muted hover:text-danger hover:border-danger/50">
+                    Hapus
+                  </button>
+                </div>
+              ` : ''}
             </div>
           `;
         }).join('');
+
+        workersGridEl.querySelectorAll('button[data-delete-worker]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.deleteWorker;
+            const nama = btn.dataset.workerName;
+            if (!confirm(`Hapus worker "${nama}" dari server?`)) return;
+            try {
+              const res = await apiFetch(`/api/workers/${id}`, { method: 'DELETE' });
+              const data = await res.json();
+              showToast(data.message || 'Worker dihapus.');
+              syncLive();
+            } catch (e) {
+              showToast(`Gagal menghapus: ${e.message}`);
+            }
+          });
+        });
       }
 
       function renderHistory() {
@@ -660,7 +753,7 @@
           const [wRes, sRes, rRes] = await Promise.all([
             apiFetch('/api/workers'),
             apiFetch('/api/scans?limit=50'),
-            apiFetch(`/api/results?status=all&limit=300`),
+            apiFetch('/api/results?status=all&limit=300'),
           ]);
           liveWorkers = await wRes.json();
           liveScans = await sRes.json();
@@ -735,7 +828,6 @@
           return;
         }
 
-        // Mode coba-coba lokal
         const selected = new Set(cfg.criteria);
         ok.forEach((kata) => {
           const queue = generateCandidates(kata, selected);
@@ -749,7 +841,6 @@
         showToast(`${ok.length} kata masuk simulasi lokal.`);
       });
 
-      // Demo background ticker when offline
       setInterval(() => {
         if (isLive) return;
         const active = demo.scans.find((s) => s.status === 'berjalan') || demo.scans.find((s) => s.status === 'antri');
@@ -770,10 +861,8 @@
         renderHistory();
       }, 950);
 
-      // Auto-sync live server tiap 4 detik
       setInterval(() => { if (isLive) syncLive(); }, 4000);
 
-      // UI events
       baseWordsEl.addEventListener('input', updatePreview);
       toggleAllBtn.addEventListener('click', () => {
         cfg.criteria = cfg.criteria.length === ORDER.length ? [] : [...ORDER];
@@ -810,7 +899,6 @@
         URL.revokeObjectURL(a.href);
       });
 
-      // Tabs
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           const target = btn.dataset.tab;
@@ -842,6 +930,105 @@
         closeSettings();
         await syncLive();
         showToast(isLive ? 'Berhasil tersambung ke server!' : 'Server belum bisa dihubungi.');
+      });
+
+      // Add Worker modal
+      const showWorkerErr = (msg) => {
+        workerModalErrEl.textContent = msg;
+        workerModalErrEl.classList.toggle('hidden', !msg);
+      };
+      const resetWorkerModal = () => {
+        activeLoginId = null;
+        workerStepPhoneEl.classList.remove('hidden');
+        workerStepCodeEl.classList.add('hidden');
+        workerStep2faEl.classList.add('hidden');
+        workerSubtitleEl.textContent = 'Gunakan akun Telegram cadangan, bukan akun pribadi utama.';
+        document.getElementById('worker-code-input').value = '';
+        document.getElementById('worker-2fa-input').value = '';
+        showWorkerErr('');
+      };
+      document.getElementById('open-add-worker-btn').addEventListener('click', () => {
+        if (!isLive) {
+          showToast('Sambungkan ke server dulu sebelum menambah akun worker.');
+          openSettings();
+          return;
+        }
+        resetWorkerModal();
+        addWorkerModalEl.classList.remove('hidden');
+      });
+      document.getElementById('close-worker-modal-btn').addEventListener('click', () => {
+        addWorkerModalEl.classList.add('hidden');
+        resetWorkerModal();
+      });
+
+      document.getElementById('worker-send-code-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const phone = document.getElementById('worker-phone-input').value.trim();
+        const scope = document.getElementById('worker-scope-input').value;
+        showWorkerErr('');
+        btn.disabled = true;
+        try {
+          const res = await apiFetch('/api/workers/login/send-code', {
+            method: 'POST',
+            body: JSON.stringify({ phone, scope }),
+          });
+          const data = await res.json();
+          activeLoginId = data.login_id;
+          workerStepPhoneEl.classList.add('hidden');
+          workerStepCodeEl.classList.remove('hidden');
+          workerSubtitleEl.textContent = 'Cek kode OTP yang masuk di aplikasi Telegram akun itu.';
+        } catch (err) {
+          showWorkerErr(err.message);
+        }
+        btn.disabled = false;
+      });
+
+      document.getElementById('worker-verify-code-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const code = document.getElementById('worker-code-input').value.trim();
+        showWorkerErr('');
+        btn.disabled = true;
+        try {
+          const res = await apiFetch('/api/workers/login/verify-code', {
+            method: 'POST',
+            body: JSON.stringify({ login_id: activeLoginId, code }),
+          });
+          const data = await res.json();
+          if (data.status === 'need_2fa') {
+            workerStepCodeEl.classList.add('hidden');
+            workerStep2faEl.classList.remove('hidden');
+            workerSubtitleEl.textContent = 'Akun ini pakai verifikasi dua langkah. Masukkan password-nya.';
+          } else {
+            addWorkerModalEl.classList.add('hidden');
+            resetWorkerModal();
+            showToast(`Worker '${data.worker.nama}' aktif!`);
+            syncLive();
+          }
+        } catch (err) {
+          showWorkerErr(err.message);
+        }
+        btn.disabled = false;
+      });
+
+      document.getElementById('worker-verify-2fa-btn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        const password = document.getElementById('worker-2fa-input').value;
+        showWorkerErr('');
+        btn.disabled = true;
+        try {
+          const res = await apiFetch('/api/workers/login/verify-2fa', {
+            method: 'POST',
+            body: JSON.stringify({ login_id: activeLoginId, password }),
+          });
+          const data = await res.json();
+          addWorkerModalEl.classList.add('hidden');
+          resetWorkerModal();
+          showToast(`Worker '${data.worker.nama}' aktif!`);
+          syncLive();
+        } catch (err) {
+          showWorkerErr(err.message);
+        }
+        btn.disabled = false;
       });
 
       // Init
