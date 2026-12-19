@@ -1,8 +1,11 @@
+import os
 import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
 
-DB = "scanner.db"
+DB = os.getenv("DB_PATH", "scanner.db")
+if os.path.dirname(DB):
+    os.makedirs(os.path.dirname(DB), exist_ok=True)
 WIB = timezone(timedelta(hours=7))
 
 

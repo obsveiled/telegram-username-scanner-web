@@ -540,12 +540,13 @@ async def create_scans(payload: CreateScanRequest):
     for w in payload.words:
         raw_words.extend(k.lower() for k in re.split(r"[\s,]+", w) if k)
     unique_words = list(dict.fromkeys(raw_words))
-    ok = [k for k in unique_words if valid(k)]
-    rejected = [k for k in unique_words if not valid(k)]
+    valid_base = lambda k: re.fullmatch(r"[a-z]{4,32}", k) is not None
+    ok = [k for k in unique_words if valid_base(k)]
+    rejected = [k for k in unique_words if not valid_base(k)]
     if not ok:
         raise HTTPException(
             status_code=400,
-            detail="Tidak ada kata valid. Gunakan huruf a-z sepanjang 5-32 karakter.",
+            detail="Tidak ada kata valid. Gunakan huruf a-z sepanjang 4-32 karakter.",
         )
 
     kriteria_teks = ",".join(k for k in ORDER if k in pilih)
