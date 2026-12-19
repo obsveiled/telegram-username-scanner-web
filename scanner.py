@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from dotenv import load_dotenv
 from telethon import TelegramClient, functions
 from telethon.errors import (
+    ChannelInvalidError,
+    ChannelPrivateError,
+    ChannelsAdminPublicTooMuchError,
+    ChatAdminRequiredError,
     FloodWaitError,
     UsernameInvalidError,
     UsernameNotOccupiedError,
@@ -87,17 +91,18 @@ def kandidat(kata: str, pilih: set) -> list[tuple[str, str]]:
     return hasil
 
 
-async def dapatkan_channel_uji(client):
+async def dapatkan_channel_uji(client, paksa_baru=False):
     # Hanya gunakan supergroup yang memang dibuat oleh akun worker ini.
     # Grup bernama sama milik orang lain belum tentu mengizinkan CheckUsername.
-    async for dialog in client.iter_dialogs():
-        entity = dialog.entity
-        if (
-            dialog.name == "scanner-base"
-            and getattr(entity, "megagroup", False)
-            and getattr(entity, "creator", False)
-        ):
-            return await client.get_input_entity(entity)
+    if not paksa_baru:
+        async for dialog in client.iter_dialogs():
+            entity = dialog.entity
+            if (
+                dialog.name == "scanner-base"
+                and getattr(entity, "megagroup", False)
+                and getattr(entity, "creator", False)
+            ):
+                return await client.get_input_entity(entity)
 
     hasil = await client(functions.channels.CreateChannelRequest(
         title="scanner-base", about="Private username-checking group", megagroup=True
@@ -130,6 +135,14 @@ async def cek(client, username, channel_uji) -> str:
         return "dipakai (tidak bisa di-resolve)"
     except UsernameInvalidError:
         return "diblokir/invalid"
+    except ChannelsAdminPublicTooMuchError:
+        return "error (limit channel publik)"
+    except (ChannelInvalidError, ChannelPrivateError, ChatAdminRequiredError):
+        raise
+    except Exception as exc:
+        if type(exc).__name__ == "UsernamePurchaseAvailableError":
+            return "fragment/lelang"
+        raise
     return "tersedia" if ok else "tidak tersedia"
 
 
@@ -363,6 +376,24 @@ class Pool:
 
                 try:
                     status = await cek(akun.client, t.username, akun.channel_uji)
+                except (ChannelInvalidError, ChannelPrivateError, ChatAdminRequiredError) as e:
+                    log.warning("scanner-base akun %s bermasalah (%s), membuat ulang...", akun.nama, type(e).__name__)
+                    try:
+                        akun.channel_uji = await dapatkan_channel_uji(akun.client, paksa_baru=True)
+                        status = await cek(akun.client, t.username, akun.channel_uji)
+                    except FloodWaitError as fw:
+                        akun.blocked_until = time.time() + fw.seconds
+                        db.set_blokir(akun.id, akun.blocked_until)
+                        await self._kembalikan(t)
+                        t = None
+                        await self._lapor(
+                            f"⚠️ Akun {akun.nama} kena FloodWait {fw.seconds} detik. "
+                            "Worker lain tetap jalan."
+                        )
+                        continue
+                    except Exception as e2:
+                        log.warning("@%s error setelah buat ulang scanner-base: %s", t.username, e2)
+                        status = f"error ({type(e2).__name__})"
                 except FloodWaitError as e:
                     akun.blocked_until = time.time() + e.seconds
                     db.set_blokir(akun.id, akun.blocked_until)
@@ -375,7 +406,7 @@ class Pool:
                     continue
                 except Exception as e:
                     log.warning("@%s error: %s", t.username, e)
-                    status = "error"
+                    status = f"error ({type(e).__name__})"
 
                 try:
                     await self.on_hasil(t, status)
